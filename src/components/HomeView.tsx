@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { ArrowRight, Heart } from 'lucide-react';
 import {
   CATEGORIES,
-  formatMoney,
   HERO_IMAGE,
   IMG_AGBADA,
   IMG_BOMBER,
@@ -29,7 +28,7 @@ const TICKER_ITEMS = [
 ];
 
 function ProductCard({ product }: { product: Product }) {
-  const { currency, setSelectedProduct, wishlistIds, toggleWishlist } = useStore();
+  const { setSelectedProduct, wishlistIds, toggleWishlist } = useStore();
   const isWishlisted = wishlistIds.includes(product.id);
   const soldOut = isProductSoldOut(product);
 
@@ -137,8 +136,8 @@ function ProductCard({ product }: { product: Product }) {
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-[#F4F4F5]">
-          <span className="font-mono text-sm font-medium text-[#111113] tabular-nums">
-            {formatMoney(product.priceNGN, currency)}
+          <span className="text-[11px] font-medium text-[#52525B] tracking-wide">
+            {modeSummary}
           </span>
           {/* Textile Swatch Dots Preview */}
           <div className="flex items-center gap-1.5" aria-label="Available textile prints">
@@ -579,9 +578,9 @@ export function HomeView() {
           </div>
           <div className="space-y-1.5">
             <p className="font-mono text-[11px] text-[#71717A]">04</p>
-            <h3 className="text-sm font-semibold text-[#111113]">Secure Local & Global Checkout</h3>
+            <h3 className="text-sm font-semibold text-[#111113]">Tracked Local &amp; Global Delivery</h3>
             <p className="text-xs text-[#52525B] leading-relaxed">
-              Pay in NGN, USD, GBP, or EUR via Paystack, Flutterwave, and Stripe with tracked delivery.
+              In-studio pickup at Isoko Road, Ughelli, nationwide dispatch, and tracked DHL Express worldwide.
             </p>
           </div>
         </div>

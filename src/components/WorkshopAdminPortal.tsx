@@ -12,7 +12,6 @@ import {
 import {
   BESPOKE_PIPELINE,
   CATEGORIES,
-  formatMoney,
   IMG_BOMBER,
   IMG_SENATOR,
   RTW_PIPELINE,
@@ -31,7 +30,6 @@ export function WorkshopAdminPortal() {
     products,
     orders,
     settings,
-    currency,
     advanceOrderStage,
     updateProductStock,
     createProduct,
@@ -51,26 +49,21 @@ export function WorkshopAdminPortal() {
   const [newSku, setNewSku] = useState('');
   const [newCategory, setNewCategory] = useState<CategoryCode>('05');
   const [newMode, setNewMode] = useState<FulfillmentMode>('HYBRID');
-  const [newPrice, setNewPrice] = useState(125000);
   const [newDescription, setNewDescription] = useState('');
 
-  // Real-time Sales & Operations KPIs
+  // Real-time Operations KPIs
   const metrics = useMemo(() => {
-    let rtwRevenue = 0;
-    let bespokeRevenue = 0;
-    let pendingBespokeBalances = 0;
+    let rtwPieces = 0;
+    let bespokePieces = 0;
     let activeBespokeJobs = 0;
 
     orders.forEach((o) => {
       o.rtwItems.forEach((i) => {
-        rtwRevenue += i.unitPriceNGN * i.quantity;
+        rtwPieces += i.quantity;
       });
       o.bespokeItems.forEach((i) => {
-        bespokeRevenue += i.unitPriceNGN * i.quantity;
+        bespokePieces += i.quantity;
       });
-      if (!o.balanceSettled) {
-        pendingBespokeBalances += o.balanceDueNGN;
-      }
       if (o.bespokeStage && o.bespokeStage !== 'Delivered') {
         activeBespokeJobs += 1;
       }
@@ -88,9 +81,8 @@ export function WorkshopAdminPortal() {
     });
 
     return {
-      rtwRevenue,
-      bespokeRevenue,
-      pendingBespokeBalances,
+      rtwPieces,
+      bespokePieces,
       activeBespokeJobs,
       lowStockAlerts,
     };
@@ -105,7 +97,7 @@ export function WorkshopAdminPortal() {
       categoryCode: newCategory,
       categoryName: cat.name,
       fulfillmentMode: newMode,
-      priceNGN: Number(newPrice) || 85000,
+      priceNGN: 85000,
       bespokeSurchargeNGN: newMode === 'HYBRID' ? 20000 : 0,
       image: cat.image || IMG_SENATOR,
       secondaryImage: IMG_BOMBER,
@@ -243,27 +235,27 @@ export function WorkshopAdminPortal() {
           {/* 4-Column Tabular KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div className="bg-white border border-[#E4E4E0] p-6">
-              <p className="text-xs text-[#71717A]">Ready-to-Wear Revenue</p>
+              <p className="text-xs text-[#71717A]">Ready-to-Wear Pieces</p>
               <p className="font-mono text-2xl font-medium text-[#111113] tabular-nums mt-2">
-                {formatMoney(metrics.rtwRevenue, currency)}
+                {metrics.rtwPieces}
               </p>
               <p className="text-xs text-[#52525B] mt-1">Immediate 24–48 hr dispatch</p>
             </div>
             <div className="bg-white border border-[#E4E4E0] p-6">
-              <p className="text-xs text-[#71717A]">Luxury Tailoring Revenue</p>
+              <p className="text-xs text-[#71717A]">Custom-Tailored Pieces</p>
               <p className="font-mono text-2xl font-medium text-[#1B365D] tabular-nums mt-2">
-                {formatMoney(metrics.bespokeRevenue, currency)}
+                {metrics.bespokePieces}
               </p>
               <p className="text-xs text-[#52525B] mt-1">
                 {metrics.activeBespokeJobs} active custom job{metrics.activeBespokeJobs === 1 ? '' : 's'}
               </p>
             </div>
             <div className="bg-white border border-[#E4E4E0] p-6">
-              <p className="text-xs text-[#71717A]">Pending 40% Luxury Balances</p>
+              <p className="text-xs text-[#71717A]">Total Client Orders</p>
               <p className="font-mono text-2xl font-medium text-[#B48436] tabular-nums mt-2">
-                {formatMoney(metrics.pendingBespokeBalances, currency)}
+                {orders.length}
               </p>
-              <p className="text-xs text-[#52525B] mt-1">Collectible upon QC completion</p>
+              <p className="text-xs text-[#52525B] mt-1">Active &amp; completed workshop orders</p>
             </div>
             <div className="bg-white border border-[#E4E4E0] p-6">
               <p className="text-xs text-[#71717A]">Average Fulfillment Turnaround</p>
@@ -426,9 +418,11 @@ export function WorkshopAdminPortal() {
                     )}
                   </p>
                   <p className="text-xs font-mono text-[#71717A] tabular-nums">
-                    Paid {formatMoney(order.amountPaidNGN, currency)} / Total{' '}
-                    {formatMoney(order.totalNGN, currency)}
-                    {!order.balanceSettled && ' · 40% Balance Pending'}
+                    {[...order.rtwItems, ...order.bespokeItems].reduce(
+                      (sum, item) => sum + item.quantity,
+                      0
+                    )}{' '}
+                    piece(s) · {order.balanceSettled ? 'Cleared' : 'Pending Studio Confirmation'}
                   </p>
                 </div>
 
@@ -537,23 +531,14 @@ export function WorkshopAdminPortal() {
                   <option value="BESPOKE_ONLY">LUXURY_ONLY (Made to Measure)</option>
                 </select>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <input
-                  type="number"
-                  required
-                  min={5000}
-                  value={newPrice}
-                  onChange={(e) => setNewPrice(Number(e.target.value))}
-                  placeholder="Base Price (NGN)"
-                  className="border border-[#D4D4D8] px-3 py-2 text-sm font-mono"
-                />
+              <div>
                 <input
                   type="text"
                   maxLength={600}
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
                   placeholder="Fabric provenance & tailoring description"
-                  className="sm:col-span-2 border border-[#D4D4D8] px-3 py-2 text-sm"
+                  className="w-full border border-[#D4D4D8] px-3 py-2 text-sm"
                 />
               </div>
               <button
@@ -572,7 +557,6 @@ export function WorkshopAdminPortal() {
                 <tr className="border-b border-[#E4E4E0] bg-[#FAFAFA] text-[#71717A]">
                   <th className="p-4 font-medium">Garment / SKU</th>
                   <th className="p-4 font-medium">Mode</th>
-                  <th className="p-4 font-medium">Base Price</th>
                   {SIZES.map((s) => (
                     <th key={s} className="p-3 font-mono text-center">
                       {s}
@@ -591,9 +575,6 @@ export function WorkshopAdminPortal() {
                     </td>
                     <td className="p-4 font-mono text-[11px] text-[#52525B]">
                       {p.fulfillmentMode === 'BESPOKE_ONLY' ? 'LUXURY_ONLY' : p.fulfillmentMode}
-                    </td>
-                    <td className="p-4 font-mono tabular-nums text-[#111113]">
-                      {formatMoney(p.priceNGN, currency)}
                     </td>
                     {SIZES.map((s) => (
                       <td key={s} className="p-2 text-center">

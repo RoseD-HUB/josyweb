@@ -16,7 +16,6 @@ import {
   Video,
 } from 'lucide-react';
 import {
-  formatMoney,
   IMG_AFRO_CASUAL,
   IMG_AGBADA,
   IMG_OWAMBE,
@@ -144,7 +143,7 @@ const CRAFT_STAGES = [
 ];
 
 export function CustomTailoringPage() {
-  const { products, currency, settings, setSelectedProduct, setActivePage } = useStore();
+  const { products, settings, setSelectedProduct, setActivePage } = useStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeDisciplineId, setActiveDisciplineId] = useState(TAILORING_DISCIPLINES[0].id);
   const [activeStageIdx, setActiveStageIdx] = useState(0);
@@ -300,17 +299,12 @@ export function CustomTailoringPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[#E4E4E0]">
-              {matchedProduct && (
-                <div>
-                  <p className="text-[11px] text-[#71717A]">Starting Luxury Commission</p>
-                  <p className="font-mono text-lg font-semibold text-[#111113] tabular-nums">
-                    {formatMoney(
-                      matchedProduct.priceNGN + matchedProduct.bespokeSurchargeNGN,
-                      currency
-                    )}
-                  </p>
-                </div>
-              )}
+              <div>
+                <p className="text-[11px] text-[#71717A]">Atelier Commission</p>
+                <p className="text-sm font-medium text-[#111113]">
+                  Made-to-Measure · Isoko Road Studio
+                </p>
+              </div>
               <div className="flex flex-wrap gap-3">
                 {matchedProduct && (
                   <button
@@ -542,7 +536,7 @@ const STORY_CHAPTERS = [
     code: '04',
     title: 'Global Diaspora',
     heading: 'From Delta State to London, Houston & Toronto',
-    body: 'Through multi-currency checkout (NGN, USD, GBP, EUR), virtual body measurement consultations, and tracked DHL Express corridors, Josy Textile outfits weddings, diplomatic galas, and executive wardrobes across four continents.',
+    body: 'Through direct studio ordering, virtual body measurement consultations, and tracked DHL Express corridors, Josy Textile outfits weddings, diplomatic galas, and executive wardrobes across four continents.',
     statLabel: 'Delivery Network',
     statValue: 'Nigeria & Worldwide',
   },
@@ -588,7 +582,7 @@ const TEXTILE_ARCHIVE = [
 ];
 
 export function OurStoryPage() {
-  const { setActivePage, currency } = useStore();
+  const { setActivePage } = useStore();
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
   const [activeTextileId, setActiveTextileId] = useState(TEXTILE_ARCHIVE[0].id);
   const [activeZoneId, setActiveZoneId] = useState(SHIPPING_ZONES[0].id);
@@ -781,7 +775,7 @@ export function OurStoryPage() {
                     active ? 'text-[#D4AF37]' : 'text-[#52525B]'
                   }`}
                 >
-                  {z.rateNGN === 0 ? 'FREE PICKUP' : formatMoney(z.rateNGN, currency)}
+                  {z.rateNGN === 0 ? 'COMPLIMENTARY PICKUP' : z.eta}
                 </p>
               </button>
             );

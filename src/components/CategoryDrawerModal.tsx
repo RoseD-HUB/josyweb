@@ -8,7 +8,6 @@ import {
 import {
   CATEGORIES,
   SIZES,
-  formatMoney,
   isProductSoldOut,
 } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
@@ -21,7 +20,7 @@ function CategoryOutfitCard({
   product: Product;
   onInspect: (p: Product) => void;
 }) {
-  const { currency, addToCart } = useStore();
+  const { addToCart } = useStore();
   const [selectedSize, setSelectedSize] = useState<SizeCode>('L');
   const soldOut = isProductSoldOut(product);
   const isBespokeOnly = product.fulfillmentMode === 'BESPOKE_ONLY';
@@ -108,10 +107,6 @@ function CategoryOutfitCard({
 
           <p className="text-xs text-[#52525B] leading-relaxed line-clamp-2">
             {product.description}
-          </p>
-
-          <p className="text-base font-semibold text-[#111113] font-mono tabular-nums pt-1">
-            {formatMoney(product.priceNGN, currency)}
           </p>
         </div>
 

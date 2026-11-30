@@ -211,7 +211,7 @@ export function Footer() {
       <div className="border-t border-[#27272A]">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#71717A]">
           <p>© 2026 Josy Textile. All rights reserved.</p>
-          <p>NGN ₦ · USD $ · GBP £ · EUR € — Paystack, Flutterwave &amp; Stripe Supported</p>
+          <p>Isoko Road Flagship Studio · Worldwide DHL Express Dispatch</p>
         </div>
       </div>
     </footer>

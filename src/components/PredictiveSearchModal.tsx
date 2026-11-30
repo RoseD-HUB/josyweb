@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Search, X } from 'lucide-react';
-import { CATEGORIES, formatMoney } from '../data/catalog';
+import { CATEGORIES } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 
 const POPULAR_TERMS = ['Ankara Bomber', 'Senator', 'Agbada', 'Adire', 'Cashmere Suit', 'Aso-Oke'];
@@ -10,7 +10,6 @@ export function PredictiveSearchModal() {
     isSearchOpen,
     setIsSearchOpen,
     products,
-    currency,
     setSelectedProduct,
     setActiveCategoryDrawer,
   } = useStore();
@@ -175,8 +174,12 @@ export function PredictiveSearchModal() {
                       <p className="text-sm font-medium text-[#111113] truncate mt-0.5">
                         {product.name}
                       </p>
-                      <p className="font-mono text-xs text-[#1B365D] tabular-nums mt-1">
-                        {formatMoney(product.priceNGN, currency)}
+                      <p className="text-xs text-[#1B365D] mt-1">
+                        {product.fulfillmentMode === 'BESPOKE_ONLY'
+                          ? 'Custom Tailored'
+                          : product.fulfillmentMode === 'HYBRID'
+                            ? 'Ready-to-Wear · Custom Fit'
+                            : 'Ready-to-Wear (S–3XL)'}
                       </p>
                     </div>
                   </button>

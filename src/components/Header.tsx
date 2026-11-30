@@ -6,15 +6,15 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { CATEGORIES, CURRENCY_META } from '../data/catalog';
+import { CATEGORIES } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
-import { CategoryCode, CurrencyCode } from '../types/josy';
+import { CategoryCode } from '../types/josy';
 import { JosyLogo } from './JosyLogo';
 
 const ANNOUNCEMENTS = [
   'Crafted in Ughelli, Delta State, shipped worldwide — Explore the Josy Textile 2026 Collection',
   'Complimentary In-Store Pickup at Isoko Road, Ughelli · DHL Express International Delivery',
-  'Luxury Nigerian Traditional & Corporate Tailoring — 60% Deposit Option Available',
+  'Luxury Nigerian Traditional & Corporate Tailoring — Handcrafted to Your Exact Measurements',
 ];
 
 export function Header() {
@@ -24,8 +24,6 @@ export function Header() {
     setActiveCategoryFilter,
     setActiveCategoryDrawer,
     setActiveHomeTab,
-    currency,
-    setCurrency,
     cart,
     setIsCartOpen,
     setIsSearchOpen,
@@ -37,10 +35,8 @@ export function Header() {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [bannerIndex, setBannerIndex] = useState(0);
   const [megaOpen, setMegaOpen] = useState(false);
-  const [currencyOpen, setCurrencyOpen] = useState(false);
 
   const megaRef = useRef<HTMLDivElement>(null);
-  const currencyRef = useRef<HTMLDivElement>(null);
 
   const totalBagCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const isHomePage = activePage === 'home';
@@ -56,9 +52,6 @@ export function Header() {
     const handleClickOutside = (e: MouseEvent) => {
       if (megaRef.current && !megaRef.current.contains(e.target as Node)) {
         setMegaOpen(false);
-      }
-      if (currencyRef.current && !currencyRef.current.contains(e.target as Node)) {
-        setCurrencyOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -122,39 +115,6 @@ export function Header() {
 
         {/* Compact Utilities + Always-Visible Sign In / Account + Bag Action */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          {/* Live Currency Switcher */}
-          <div className="relative" ref={currencyRef}>
-            <button
-              type="button"
-              onClick={() => setCurrencyOpen((v) => !v)}
-              aria-label="Select currency"
-              className="h-9 px-2.5 text-xs font-mono font-medium text-[#27272A] hover:text-[#111113] border border-transparent hover:border-[#E4E4E0] flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>{CURRENCY_META[currency].label}</span>
-              <ChevronDown className="w-3 h-3" />
-            </button>
-            {currencyOpen && (
-              <div className="absolute right-0 top-full mt-2 w-32 bg-white border border-[#E4E4E0] shadow-lg py-1 z-50">
-                {(Object.keys(CURRENCY_META) as CurrencyCode[]).map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => {
-                      setCurrency(code);
-                      setCurrencyOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-2 text-xs font-mono flex items-center justify-between hover:bg-[#F4F4F5] transition-colors cursor-pointer ${
-                      currency === code ? 'font-semibold text-[#1B365D]' : 'text-[#3F3F46]'
-                    }`}
-                  >
-                    <span>{code}</span>
-                    <span>{CURRENCY_META[code].symbol}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Predictive Search Trigger */}
           <button
             type="button"

@@ -7,14 +7,13 @@ import {
   ShoppingBag,
   Truck,
 } from 'lucide-react';
-import { formatMoney, SHIPPING_ZONES } from '../data/catalog';
+import { SHIPPING_ZONES } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { PaymentGateway, PaymentPlan, ShippingZoneId } from '../types/josy';
 
 export function CheckoutPage() {
   const {
     cart,
-    currency,
     settings,
     user,
     placeOrder,
@@ -37,30 +36,17 @@ export function CheckoutPage() {
 
   const rtwItems = useMemo(() => cart.filter((i) => i.selectedMode === 'RTW'), [cart]);
   const bespokeItems = useMemo(() => cart.filter((i) => i.selectedMode === 'BESPOKE'), [cart]);
-
-  const rtwSubtotal = useMemo(
-    () => rtwItems.reduce((sum, i) => sum + i.unitPriceNGN * i.quantity, 0),
-    [rtwItems]
-  );
-  const bespokeSubtotal = useMemo(
-    () => bespokeItems.reduce((sum, i) => sum + i.unitPriceNGN * i.quantity, 0),
+  const rtwCount = useMemo(() => rtwItems.reduce((sum, i) => sum + i.quantity, 0), [rtwItems]);
+  const bespokeCount = useMemo(
+    () => bespokeItems.reduce((sum, i) => sum + i.quantity, 0),
     [bespokeItems]
   );
-  const subtotalNGN = rtwSubtotal + bespokeSubtotal;
 
   const selectedZone =
     SHIPPING_ZONES.find((z) => z.id === selectedZoneId) || SHIPPING_ZONES[0];
-  const totalNGN = subtotalNGN + selectedZone.rateNGN;
 
   const splitAllowed = bespokeItems.length > 0 && settings.splitDepositEnabled;
   const effectivePlan: PaymentPlan = splitAllowed ? paymentPlan : 'FULL_UPFRONT';
-
-  const bespokeDepositNow =
-    effectivePlan === 'SPLIT_DEPOSIT_60_40'
-      ? Math.round(bespokeSubtotal * 0.6)
-      : bespokeSubtotal;
-  const amountDueNowNGN = rtwSubtotal + bespokeDepositNow + selectedZone.rateNGN;
-  const balanceUponQcNGN = totalNGN - amountDueNowNGN;
   const activeGateway: PaymentGateway = 'Payment Pending (Studio Confirmation)';
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -138,7 +124,7 @@ export function CheckoutPage() {
             Secure Checkout
           </h1>
           <p className="text-sm text-[#52525B] mt-1">
-            Confirm shipping details and reserve your order in {currency} with Isoko Road studio confirmation.
+            Confirm shipping details and reserve your order with Isoko Road studio confirmation.
           </p>
         </div>
         {user && (
@@ -217,7 +203,7 @@ export function CheckoutPage() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#111113]">{zone.label}</span>
                       <span className="font-mono text-xs font-medium text-[#111113] tabular-nums">
-                        {zone.rateNGN === 0 ? 'Complimentary' : formatMoney(zone.rateNGN, currency)}
+                        {zone.rateNGN === 0 ? 'Complimentary Pickup' : zone.eta}
                       </span>
                     </div>
                     <p className="text-[11px] text-[#71717A] mt-0.5">
@@ -256,9 +242,9 @@ export function CheckoutPage() {
                       : 'border-[#E4E4E0]'
                   }`}
                 >
-                  <p className="text-xs font-semibold text-[#111113]">Full Payment</p>
+                  <p className="text-xs font-semibold text-[#111113]">Full Settlement</p>
                   <p className="text-[11px] text-[#71717A] mt-0.5">
-                    100% order confirmation total ({formatMoney(totalNGN, currency)})
+                    Single order settlement confirmed directly by our studio concierge.
                   </p>
                 </button>
                 <button
@@ -313,8 +299,8 @@ export function CheckoutPage() {
                       : `RTW Size ${item.size} · ${item.swatch.name}`}{' '}
                     · Qty {item.quantity}
                   </p>
-                  <p className="font-mono text-[#111113] tabular-nums mt-1">
-                    {formatMoney(item.unitPriceNGN * item.quantity, currency)}
+                  <p className="font-mono text-[11px] text-[#1B365D] mt-1">
+                    {item.selectedMode === 'BESPOKE' ? 'Custom Tailored' : 'Ready-to-Wear'}
                   </p>
                 </div>
               </div>
@@ -322,26 +308,26 @@ export function CheckoutPage() {
           </div>
 
           <div className="space-y-2 pt-4 border-t border-[#E4E4E0] text-xs">
-            <div className="flex justify-between text-[#52525B]">
-              <span>Subtotal</span>
-              <span className="font-mono tabular-nums">{formatMoney(subtotalNGN, currency)}</span>
-            </div>
-            <div className="flex justify-between text-[#52525B]">
-              <span>Shipping ({selectedZone.label})</span>
-              <span className="font-mono tabular-nums">
-                {selectedZone.rateNGN === 0 ? 'Complimentary' : formatMoney(selectedZone.rateNGN, currency)}
-              </span>
-            </div>
-            <div className="flex justify-between font-semibold text-sm text-[#111113] pt-2 border-t border-[#E4E4E0]">
-              <span>Order Total</span>
-              <span className="font-mono tabular-nums">{formatMoney(totalNGN, currency)}</span>
-            </div>
-            {effectivePlan === 'SPLIT_DEPOSIT_60_40' && balanceUponQcNGN > 0 && (
-              <div className="text-[11px] text-[#1B365D] pt-1 space-y-0.5">
-                <p>Initial 60% studio deposit reference: {formatMoney(amountDueNowNGN, currency)}</p>
-                <p>40% balance upon quality check: {formatMoney(balanceUponQcNGN, currency)}</p>
+            {rtwCount > 0 && (
+              <div className="flex justify-between text-[#52525B]">
+                <span>Ready-to-Wear Pieces</span>
+                <span className="font-mono tabular-nums">{rtwCount}</span>
               </div>
             )}
+            {bespokeCount > 0 && (
+              <div className="flex justify-between text-[#52525B]">
+                <span>Custom-Tailored Pieces</span>
+                <span className="font-mono tabular-nums">{bespokeCount}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-[#52525B]">
+              <span>Delivery Method</span>
+              <span className="font-mono text-right">{selectedZone.label}</span>
+            </div>
+            <div className="flex justify-between font-semibold text-sm text-[#111113] pt-2 border-t border-[#E4E4E0]">
+              <span>Order Quotation</span>
+              <span className="font-mono text-xs text-[#1B365D]">Studio Confirmation</span>
+            </div>
           </div>
 
           <button

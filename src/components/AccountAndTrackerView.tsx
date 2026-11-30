@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import {
   BESPOKE_PIPELINE,
-  formatMoney,
   inToCm,
   RTW_PIPELINE,
 } from '../data/catalog';
@@ -39,7 +38,6 @@ export function AccountAndTrackerView({ initialTab = 'orders' }: AccountAndTrack
     deleteMeasurementProfile,
     wishlistIds,
     products,
-    currency,
     setSelectedProduct,
     toggleWishlist,
     settleBespokeBalance,
@@ -184,31 +182,22 @@ export function AccountAndTrackerView({ initialTab = 'orders' }: AccountAndTrack
 
                     <div className="flex flex-wrap items-center gap-6 text-xs">
                       <div>
-                        <p className="text-[#71717A]">Total Order</p>
+                        <p className="text-[#71717A]">Total Pieces</p>
                         <p className="font-mono font-semibold text-[#111113] tabular-nums">
-                          {formatMoney(order.totalNGN, currency)}
+                          {[...order.rtwItems, ...order.bespokeItems].reduce(
+                            (sum, item) => sum + item.quantity,
+                            0
+                          )}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[#71717A]">
-                          {order.amountPaidNGN === 0 && !order.balanceSettled
-                            ? 'Payment Status'
-                            : 'Paid'}
-                        </p>
-                        <p className="font-mono font-semibold text-[#1B365D] tabular-nums">
-                          {order.amountPaidNGN === 0 && !order.balanceSettled
-                            ? 'Pending Studio Confirmation'
-                            : formatMoney(order.amountPaidNGN, currency)}
+                        <p className="text-[#71717A]">Order Clearance</p>
+                        <p className="font-mono font-semibold text-[#1B365D]">
+                          {order.balanceSettled
+                            ? 'Confirmed & Cleared'
+                            : 'Pending Studio Confirmation'}
                         </p>
                       </div>
-                      {!order.balanceSettled && order.balanceDueNGN > 0 && order.amountPaidNGN > 0 && (
-                        <div>
-                          <p className="text-[#71717A]">40% Balance Upon QC</p>
-                          <p className="font-mono font-semibold text-[#B48436] tabular-nums">
-                            {formatMoney(order.balanceDueNGN, currency)}
-                          </p>
-                        </div>
-                      )}
                       <button
                         type="button"
                         disabled={downloadingId === order.id}
@@ -306,11 +295,7 @@ export function AccountAndTrackerView({ initialTab = 'orders' }: AccountAndTrack
                                 Quality Control Completed — Automated Balance Link Ready
                               </p>
                               <p className="text-xs text-[#52525B]">
-                                Settle your remaining 40% balance (
-                                <strong className="font-mono text-[#111113]">
-                                  {formatMoney(order.balanceDueNGN, currency)}
-                                </strong>
-                                ) via Isoko Road studio concierge (07032802844 · josephwingie@gmail.com) to authorize dispatch.
+                                Confirm final settlement with our Isoko Road studio concierge (07032802844 · josephwingie@gmail.com) to authorize dispatch.
                               </p>
                             </div>
                             {isAdmin && (
@@ -348,8 +333,8 @@ export function AccountAndTrackerView({ initialTab = 'orders' }: AccountAndTrack
                               · Qty {item.quantity}
                             </p>
                           </div>
-                          <span className="font-mono tabular-nums text-[#111113]">
-                            {formatMoney(item.unitPriceNGN * item.quantity, currency)}
+                          <span className="font-mono text-[11px] text-[#71717A]">
+                            Qty {item.quantity}
                           </span>
                         </div>
                       ))}
@@ -557,8 +542,12 @@ export function AccountAndTrackerView({ initialTab = 'orders' }: AccountAndTrack
                         {product.categoryCode} · {product.categoryName}
                       </p>
                       <h3 className="text-sm font-semibold text-[#111113] mt-1">{product.name}</h3>
-                      <p className="font-mono text-sm text-[#111113] tabular-nums mt-1">
-                        {formatMoney(product.priceNGN, currency)}
+                      <p className="text-xs text-[#71717A] mt-1">
+                        {product.fulfillmentMode === 'BESPOKE_ONLY'
+                          ? 'Luxury Tailoring'
+                          : product.fulfillmentMode === 'RTW_ONLY'
+                            ? 'Ready-to-Wear'
+                            : 'RTW & Custom Fit'}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

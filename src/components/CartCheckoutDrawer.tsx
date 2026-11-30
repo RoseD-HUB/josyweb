@@ -8,7 +8,6 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { formatMoney } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 
 export function CartCheckoutDrawer() {
@@ -18,7 +17,6 @@ export function CartCheckoutDrawer() {
     cart,
     updateCartQuantity,
     removeFromCart,
-    currency,
     settings,
     user,
     navigateToPath,
@@ -27,17 +25,12 @@ export function CartCheckoutDrawer() {
 
   const rtwItems = useMemo(() => cart.filter((i) => i.selectedMode === 'RTW'), [cart]);
   const bespokeItems = useMemo(() => cart.filter((i) => i.selectedMode === 'BESPOKE'), [cart]);
-
-  const rtwSubtotal = useMemo(
-    () => rtwItems.reduce((sum, i) => sum + i.unitPriceNGN * i.quantity, 0),
-    [rtwItems]
-  );
-  const bespokeSubtotal = useMemo(
-    () => bespokeItems.reduce((sum, i) => sum + i.unitPriceNGN * i.quantity, 0),
+  const rtwCount = useMemo(() => rtwItems.reduce((sum, i) => sum + i.quantity, 0), [rtwItems]);
+  const bespokeCount = useMemo(
+    () => bespokeItems.reduce((sum, i) => sum + i.quantity, 0),
     [bespokeItems]
   );
-  const subtotalNGN = rtwSubtotal + bespokeSubtotal;
-  const splitAllowed = bespokeItems.length > 0 && settings.splitDepositEnabled;
+  const totalCount = rtwCount + bespokeCount;
 
   if (!isCartOpen) return null;
 
@@ -157,8 +150,8 @@ export function CartCheckoutDrawer() {
                                 <Plus className="w-3 h-3" />
                               </button>
                             </div>
-                            <span className="font-mono text-sm font-medium text-[#111113] tabular-nums">
-                              {formatMoney(item.unitPriceNGN * item.quantity, currency)}
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-[#71717A]">
+                              Ready-to-Wear
                             </span>
                           </div>
                         </div>
@@ -234,8 +227,8 @@ export function CartCheckoutDrawer() {
                                 <Plus className="w-3 h-3" />
                               </button>
                             </div>
-                            <span className="font-mono text-sm font-medium text-[#111113] tabular-nums">
-                              {formatMoney(item.unitPriceNGN * item.quantity, currency)}
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-[#1B365D]">
+                              Custom Tailored
                             </span>
                           </div>
                         </div>
@@ -249,35 +242,27 @@ export function CartCheckoutDrawer() {
             {/* Cart Footer Summary */}
             <div className="p-6 border-t border-[#E4E4E0] bg-[#FAFAFA] space-y-4">
               <div className="space-y-2 text-sm">
-                {rtwItems.length > 0 && (
+                {rtwCount > 0 && (
                   <div className="flex justify-between text-xs text-[#52525B]">
-                    <span>Ready-to-Wear Subtotal</span>
-                    <span className="font-mono tabular-nums">
-                      {formatMoney(rtwSubtotal, currency)}
-                    </span>
+                    <span>Ready-to-Wear Pieces</span>
+                    <span className="font-mono tabular-nums">{rtwCount}</span>
                   </div>
                 )}
-                {bespokeItems.length > 0 && (
+                {bespokeCount > 0 && (
                   <div className="flex justify-between text-xs text-[#52525B]">
-                    <span>Custom-Tailored Subtotal</span>
-                    <span className="font-mono tabular-nums">
-                      {formatMoney(bespokeSubtotal, currency)}
-                    </span>
+                    <span>Custom-Tailored Pieces</span>
+                    <span className="font-mono tabular-nums">{bespokeCount}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-medium text-[#111113] pt-2 border-t border-[#E4E4E0]">
-                  <span>Estimated Subtotal</span>
-                  <span className="font-mono tabular-nums">
-                    {formatMoney(subtotalNGN, currency)}
-                  </span>
+                  <span>Total Pieces in Bag</span>
+                  <span className="font-mono tabular-nums">{totalCount}</span>
                 </div>
               </div>
 
-              {splitAllowed && (
-                <p className="text-xs text-[#1B365D]">
-                  60% production deposit option available at checkout for your custom-tailored garments.
-                </p>
-              )}
+              <p className="text-xs text-[#1B365D]">
+                Final order details and studio quotation are confirmed directly by our Isoko Road atelier upon reservation.
+              </p>
 
               <button
                 type="button"

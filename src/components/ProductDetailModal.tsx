@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Heart, Ruler, ShieldCheck, X } from 'lucide-react';
-import { formatMoney, inToCm, isProductSoldOut, SIZES } from '../data/catalog';
+import { inToCm, isProductSoldOut, SIZES } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { BespokeSpec, SizeCode } from '../types/josy';
 import { MeasurementDrawer } from './MeasurementDrawer';
@@ -24,7 +24,6 @@ export function ProductDetailModal() {
   const {
     selectedProduct,
     setSelectedProduct,
-    currency,
     settings,
     addToCart,
     wishlistIds,
@@ -189,17 +188,11 @@ export function ProductDetailModal() {
                 <h2 className="font-editorial text-3xl sm:text-4xl font-medium text-[#111113] mt-2 leading-tight">
                   {selectedProduct.name}
                 </h2>
-                <div className="mt-3 flex items-baseline gap-3">
-                  <span className="font-mono text-2xl font-medium text-[#111113] tabular-nums">
-                    {formatMoney(effectivePriceNGN, currency)}
-                  </span>
-                  {selectedMode === 'BESPOKE' && selectedProduct.bespokeSurchargeNGN > 0 && (
-                    <span className="text-xs text-[#71717A]">
-                      Includes custom pattern drafting (+
-                      {formatMoney(selectedProduct.bespokeSurchargeNGN, currency)})
-                    </span>
-                  )}
-                </div>
+                <p className="mt-2 text-xs text-[#71717A]">
+                  {selectedMode === 'BESPOKE'
+                    ? 'Custom pattern drafting & private studio quotation upon reservation'
+                    : 'Available Ready-to-Wear (S–3XL) · Reserve directly with our Isoko Road atelier'}
+                </p>
               </div>
 
               <p className="text-sm text-[#52525B] leading-relaxed">{selectedProduct.description}</p>
@@ -463,9 +456,9 @@ export function ProductDetailModal() {
                       ? 'Luxury Queue Temporarily Full'
                       : selectedMode === 'BESPOKE'
                         ? attachedBespokeSpec
-                          ? `Add Custom-Tailored Piece · ${formatMoney(effectivePriceNGN, currency)}`
+                          ? 'Add Custom-Tailored Piece to Bag'
                           : 'Enter Custom Measurements'
-                        : `Add Size ${selectedSize} to Bag · ${formatMoney(effectivePriceNGN, currency)}`}
+                        : `Add Size ${selectedSize} to Bag`}
                 </button>
                 <button
                   type="button"
@@ -483,7 +476,7 @@ export function ProductDetailModal() {
               <div className="flex items-center justify-between text-[11px] text-[#71717A]">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Authentic Textiles · Paystack, Flutterwave & Stripe</span>
+                  <span>Authentic Textiles · Handcrafted in Ughelli</span>
                 </span>
                 <span>Ughelli Pickup or Global Express</span>
               </div>
