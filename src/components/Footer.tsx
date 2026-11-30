@@ -92,7 +92,7 @@ export function Footer() {
                 onClick={() => navigateToPath('/shop')}
                 className="hover:text-white transition-colors cursor-pointer"
               >
-                Shop Ready-to-Wear (01–09)
+                Shop Ready-to-Wear (01–08)
               </button>
             </li>
             <li>

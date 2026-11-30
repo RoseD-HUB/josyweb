@@ -12,8 +12,7 @@ export function PredictiveSearchModal() {
     products,
     currency,
     setSelectedProduct,
-    setActiveCategoryFilter,
-    setActivePage,
+    setActiveCategoryDrawer,
   } = useStore();
   const [queryText, setQueryText] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,9 +36,10 @@ export function PredictiveSearchModal() {
   }, [isSearchOpen, setIsSearchOpen]);
 
   const results = useMemo(() => {
+    const activeProducts = products.filter((p) => p.categoryCode !== '03');
     const q = queryText.trim().toLowerCase();
-    if (!q) return products.slice(0, 4);
-    return products.filter((p) => {
+    if (!q) return activeProducts.slice(0, 4);
+    return activeProducts.filter((p) => {
       const swatchText = p.swatches.map((s) => `${s.name} ${s.material} ${s.patternType}`).join(' ');
       const haystack = `${p.name} ${p.sku} ${p.categoryName} ${p.description} ${swatchText}`.toLowerCase();
       return haystack.includes(q);
@@ -124,14 +124,8 @@ export function PredictiveSearchModal() {
                     key={cat.code}
                     type="button"
                     onClick={() => {
-                      setActiveCategoryFilter(cat.code);
-                      setActivePage('home');
                       setIsSearchOpen(false);
-                      window.setTimeout(() => {
-                        document
-                          .getElementById('new-arrivals-catalog')
-                          ?.scrollIntoView({ behavior: 'smooth' });
-                      }, 80);
+                      setActiveCategoryDrawer(cat.code);
                     }}
                     className="flex items-center justify-between p-3 border border-[#E4E4E0] hover:border-[#111113] transition-colors text-left cursor-pointer"
                   >

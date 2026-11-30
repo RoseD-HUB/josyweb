@@ -22,6 +22,7 @@ export function Header() {
     activePage,
     navigateToPath,
     setActiveCategoryFilter,
+    setActiveCategoryDrawer,
     setActiveHomeTab,
     currency,
     setCurrency,
@@ -67,9 +68,10 @@ export function Header() {
   const navigateToCategory = (code: CategoryCode | 'ALL') => {
     setMegaOpen(false);
     if (code === 'ALL') {
+      setActiveCategoryDrawer(null);
       navigateToPath('/shop');
     } else {
-      navigateToPath(`/shop/${code}`);
+      setActiveCategoryDrawer(code);
     }
   };
 
@@ -79,7 +81,7 @@ export function Header() {
   };
 
   return (
-    <div className="sticky top-0 z-40 w-full bg-[#FAFAFA]/95 backdrop-blur-md border-b border-[#E4E4E0]">
+    <div className="relative md:sticky md:top-0 z-40 w-full bg-[#FAFAFA]/95 backdrop-blur-md border-b border-[#E4E4E0]">
       {/* Slim Dismissible Announcement Bar */}
       {!bannerDismissed && (
         <div className="bg-[#111113] text-[#F4F4F5] px-4 h-8 flex items-center justify-center relative text-xs tracking-wide">
@@ -100,7 +102,7 @@ export function Header() {
       {/* Row 1: Prominent Logo + Utility Controls */}
       <header
         className={`max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 transition-all ${
-          isHomePage ? 'py-3.5 sm:py-4' : 'py-2.5'
+          isHomePage ? 'py-3 sm:py-3.5' : 'py-2.5'
         }`}
       >
         {/* Clicking the Logo Opens the Dedicated Brand House Page */}
@@ -196,134 +198,140 @@ export function Header() {
         </div>
       </header>
 
-      {/* Row 2: Top Index Navigation Bar — Always Visible & Arranged Horizontally */}
-      <div className="border-t border-[#E4E4E0] bg-white/90">
+      {/* Row 2: Editorial Split Navigation — Top-Left Horizontal Cluster & Right-Hand Vertical Stack */}
+      <div className="border-t border-[#E4E4E0] bg-white/95">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 relative" ref={megaRef}>
           <nav
             aria-label="Primary navigation"
-            className="flex items-center justify-start sm:justify-center gap-5 sm:gap-8 h-11 overflow-x-auto text-[13px] font-medium text-[#3F3F46]"
+            className="flex items-start justify-between gap-4 sm:gap-8 py-3 sm:py-3.5"
           >
-            <button
-              type="button"
-              onClick={() => {
-                setActiveCategoryFilter('ALL');
-                setActiveHomeTab('All');
-                handlePathClick('/');
-              }}
-              className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                activePage === 'home'
-                  ? 'text-[#111113] border-[#111113] font-semibold'
-                  : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
-              }`}
-            >
-              Home
-            </button>
-
-            {/* Shop RTW Mega-Dropdown Trigger */}
-            <button
-              type="button"
-              onClick={() => setMegaOpen((o) => !o)}
-              aria-expanded={megaOpen}
-              className={`h-full flex items-center gap-1 whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                megaOpen
-                  ? 'text-[#1B365D] border-[#1B365D]'
-                  : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
-              }`}
-            >
-              <span>Shop</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                  megaOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handlePathClick('/bespoke')}
-              className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                activePage === 'custom-tailoring'
-                  ? 'text-[#111113] border-[#111113] font-semibold'
-                  : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
-              }`}
-            >
-              Custom Tailoring
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handlePathClick('/about')}
-              className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                activePage === 'story'
-                  ? 'text-[#111113] border-[#111113] font-semibold'
-                  : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
-              }`}
-            >
-              About
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handlePathClick('/contact')}
-              className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                activePage === 'contact'
-                  ? 'text-[#111113] border-[#111113] font-semibold'
-                  : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
-              }`}
-            >
-              Contact
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handlePathClick('/faq')}
-              className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                activePage === 'faq'
-                  ? 'text-[#111113] border-[#111113] font-semibold'
-                  : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
-              }`}
-            >
-              FAQ
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handlePathClick('/orders')}
-              className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                activePage === 'orders' || activePage === 'account'
-                  ? 'text-[#111113] border-[#111113] font-semibold'
-                  : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
-              }`}
-            >
-              Orders &amp; Account
-            </button>
-
-            {isAdmin && (
+            {/* Top-Left Cluster: HOME, ABOUT, CONTACT, FAQ close to each other */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3.5 sm:gap-x-5 lg:gap-x-6 gap-y-1.5 pt-0.5">
               <button
                 type="button"
                 onClick={() => {
-                  setWorkshopTab('dashboard');
-                  handlePathClick('/admin');
+                  setActiveCategoryFilter('ALL');
+                  setActiveHomeTab('All');
+                  handlePathClick('/');
                 }}
-                className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                  activePage === 'workshop'
-                    ? 'text-[#1B365D] border-[#1B365D] font-semibold'
-                    : 'border-transparent text-[#1B365D] hover:border-[#1B365D]'
+                className={`font-editorial uppercase text-[15px] sm:text-[18px] lg:text-[20px] font-bold tracking-[0.11em] leading-none pb-1.5 whitespace-nowrap shrink-0 border-b-2 transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B365D] focus-visible:outline-offset-4 ${
+                  activePage === 'home'
+                    ? 'text-[#111113] border-[#B48436]'
+                    : 'text-[#27272A] border-transparent hover:text-[#1B365D] hover:border-[#B48436]/60'
                 }`}
               >
-                Admin Portal
+                HOME
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={() => handlePathClick('/about')}
+                className={`font-editorial uppercase text-[15px] sm:text-[18px] lg:text-[20px] font-bold tracking-[0.11em] leading-none pb-1.5 whitespace-nowrap shrink-0 border-b-2 transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B365D] focus-visible:outline-offset-4 ${
+                  activePage === 'story'
+                    ? 'text-[#111113] border-[#B48436]'
+                    : 'text-[#27272A] border-transparent hover:text-[#1B365D] hover:border-[#B48436]/60'
+                }`}
+              >
+                ABOUT
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handlePathClick('/contact')}
+                className={`font-editorial uppercase text-[15px] sm:text-[18px] lg:text-[20px] font-bold tracking-[0.11em] leading-none pb-1.5 whitespace-nowrap shrink-0 border-b-2 transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B365D] focus-visible:outline-offset-4 ${
+                  activePage === 'contact'
+                    ? 'text-[#111113] border-[#B48436]'
+                    : 'text-[#27272A] border-transparent hover:text-[#1B365D] hover:border-[#B48436]/60'
+                }`}
+              >
+                CONTACT
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handlePathClick('/faq')}
+                className={`font-editorial uppercase text-[15px] sm:text-[18px] lg:text-[20px] font-bold tracking-[0.11em] leading-none pb-1.5 whitespace-nowrap shrink-0 border-b-2 transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B365D] focus-visible:outline-offset-4 ${
+                  activePage === 'faq'
+                    ? 'text-[#111113] border-[#B48436]'
+                    : 'text-[#27272A] border-transparent hover:text-[#1B365D] hover:border-[#B48436]/60'
+                }`}
+              >
+                FAQ
+              </button>
+            </div>
+
+            {/* Right-Hand Vertical Stack: SHOP, CUSTOM TAILORING, ORDER & ACCOUNT */}
+            <div className="flex flex-col items-end gap-1.5 sm:gap-2 shrink-0">
+              {/* Shop RTW Mega-Dropdown Trigger */}
+              <button
+                type="button"
+                onClick={() => setMegaOpen((o) => !o)}
+                aria-expanded={megaOpen}
+                className={`group font-editorial uppercase text-[16px] sm:text-[20px] lg:text-[22px] font-bold tracking-[0.12em] leading-none pb-1 flex items-center justify-end gap-1.5 whitespace-nowrap shrink-0 border-b-2 transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B365D] focus-visible:outline-offset-4 ${
+                  megaOpen
+                    ? 'text-[#1B365D] border-[#B48436]'
+                    : 'text-[#111113] border-transparent hover:text-[#1B365D] hover:border-[#B48436]/70 hover:-translate-x-0.5'
+                }`}
+              >
+                <span>SHOP</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#B48436] transition-transform duration-200 ${
+                    megaOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handlePathClick('/bespoke')}
+                className={`font-editorial uppercase text-[16px] sm:text-[20px] lg:text-[22px] font-bold tracking-[0.12em] leading-none pb-1 text-right whitespace-nowrap shrink-0 border-b-2 transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B365D] focus-visible:outline-offset-4 ${
+                  activePage === 'custom-tailoring'
+                    ? 'text-[#1B365D] border-[#B48436]'
+                    : 'text-[#111113] border-transparent hover:text-[#1B365D] hover:border-[#B48436]/70 hover:-translate-x-0.5'
+                }`}
+              >
+                CUSTOM TAILORING
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handlePathClick('/orders')}
+                className={`font-editorial uppercase text-[16px] sm:text-[20px] lg:text-[22px] font-bold tracking-[0.12em] leading-none pb-1 text-right whitespace-nowrap shrink-0 border-b-2 transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B365D] focus-visible:outline-offset-4 ${
+                  activePage === 'orders' || activePage === 'account'
+                    ? 'text-[#1B365D] border-[#B48436]'
+                    : 'text-[#111113] border-transparent hover:text-[#1B365D] hover:border-[#B48436]/70 hover:-translate-x-0.5'
+                }`}
+              >
+                ORDER &amp; ACCOUNT
+              </button>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWorkshopTab('dashboard');
+                    handlePathClick('/admin');
+                  }}
+                  className={`font-editorial uppercase text-[14px] sm:text-[17px] font-bold tracking-[0.12em] leading-none pb-1 pt-0.5 text-right whitespace-nowrap shrink-0 border-b-2 transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B365D] focus-visible:outline-offset-4 ${
+                    activePage === 'workshop'
+                      ? 'text-[#1B365D] border-[#1B365D]'
+                      : 'text-[#1B365D] border-transparent hover:border-[#1B365D] hover:-translate-x-0.5'
+                  }`}
+                >
+                  ADMIN PORTAL
+                </button>
+              )}
+            </div>
           </nav>
 
-          {/* Shop 9-Category Mega-Dropdown Panel */}
+          {/* Shop 8-Category Mega-Dropdown Panel — All Lines Visible with Scrollbar Support */}
           {megaOpen && (
-            <div className="absolute left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 top-full mt-1 sm:w-[740px] max-w-[94vw] bg-white border border-[#E4E4E0] shadow-xl p-6 sm:p-7 z-50">
-              <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#E4E4E0]">
+            <div className="absolute left-4 right-4 sm:left-auto sm:right-6 lg:right-8 top-full mt-1 sm:w-[740px] max-w-[94vw] max-h-[72vh] overflow-y-auto overscroll-contain josy-catalog-scroll bg-white border border-[#E4E4E0] shadow-xl z-50">
+              <div className="sticky top-0 z-10 bg-white flex items-center justify-between px-6 sm:px-7 pt-5 pb-4 border-b border-[#E4E4E0]">
                 <div>
                   <p className="text-xs text-[#71717A]">Josy Textile Catalog</p>
-                  <h3 className="font-editorial text-xl font-medium text-[#111113]">
-                    Nine Core Garment Lines (01–09)
+                  <h3 className="font-editorial text-xl sm:text-2xl font-medium text-[#111113]">
+                    Eight Core Garment Lines (01–08)
                   </h3>
                 </div>
                 <div className="flex items-center gap-4">
@@ -344,23 +352,23 @@ export function Header() {
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4">
-                {CATEGORIES.map((cat) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 p-6 sm:p-7">
+                {CATEGORIES.map((cat, idx) => (
                   <button
                     key={cat.code}
                     type="button"
                     onClick={() => navigateToCategory(cat.code)}
-                    className="text-left group py-1 cursor-pointer"
+                    className="text-left group py-2 px-2.5 -mx-2.5 hover:bg-[#FAFAFA] border border-transparent hover:border-[#E4E4E0] transition-colors cursor-pointer"
                   >
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-[11px] text-[#71717A] tabular-nums">
-                        {cat.code}
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="font-mono text-xs text-[#B48436] font-medium tabular-nums shrink-0">
+                        {String(idx + 1).padStart(2, '0')}
                       </span>
-                      <span className="text-sm font-medium text-[#111113] group-hover:text-[#1B365D] transition-colors">
+                      <span className="text-[15px] font-semibold text-[#111113] group-hover:text-[#1B365D] transition-colors">
                         {cat.shortName}
                       </span>
                     </div>
-                    <p className="text-xs text-[#71717A] mt-0.5 line-clamp-1 pl-6">
+                    <p className="text-xs text-[#71717A] mt-1 leading-relaxed pl-7">
                       {cat.scope}
                     </p>
                   </button>

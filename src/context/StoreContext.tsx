@@ -74,7 +74,7 @@ import {
 const CART_STORAGE_KEY = 'josy_textile_cart_v1';
 const CURRENCY_STORAGE_KEY = 'josy_textile_currency_v1';
 const REDIRECT_STORAGE_KEY = 'josy_textile_post_login_redirect_v1';
-const CATEGORY_CODES: CategoryCode[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09'];
+const CATEGORY_CODES: CategoryCode[] = ['01', '02', '04', '05', '06', '07', '08', '09'];
 
 function timestampToIso(value: unknown): string {
   if (value instanceof Timestamp) {
@@ -145,6 +145,8 @@ interface StoreContextValue {
   setWorkshopTab: (tab: WorkshopTabId) => void;
   activeCategoryFilter: CategoryCode | 'ALL';
   setActiveCategoryFilter: (cat: CategoryCode | 'ALL') => void;
+  activeCategoryDrawer: CategoryCode | null;
+  setActiveCategoryDrawer: (cat: CategoryCode | null) => void;
   activeHomeTab: HomeFilterTab;
   setActiveHomeTab: (tab: HomeFilterTab) => void;
   selectedProduct: Product | null;
@@ -246,6 +248,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<CategoryCode | 'ALL'>(
     initialRoute.categoryFilter ?? 'ALL'
   );
+  const [activeCategoryDrawer, setActiveCategoryDrawer] = useState<CategoryCode | null>(null);
   const [activeHomeTab, setActiveHomeTab] = useState<HomeFilterTab>(
     initialRoute.homeTab ?? 'All'
   );
@@ -549,7 +552,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               filterGroups: Array.isArray(data.filterGroups) ? data.filterGroups : ['All'],
             };
           });
-          setProducts(cloudProducts);
+          const activeCloudProducts = cloudProducts.filter((p) => p.categoryCode !== '03');
+          const cloudIds = new Set(activeCloudProducts.map((p) => p.id));
+          const mergedProducts: Product[] = [
+            ...INITIAL_PRODUCTS.filter((p) => !cloudIds.has(p.id)),
+            ...activeCloudProducts,
+          ];
+          setProducts(mergedProducts);
         }
       },
       (error) => {
@@ -1501,6 +1510,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setWorkshopTab,
         activeCategoryFilter,
         setActiveCategoryFilter,
+        activeCategoryDrawer,
+        setActiveCategoryDrawer,
         activeHomeTab,
         setActiveHomeTab,
         selectedProduct,

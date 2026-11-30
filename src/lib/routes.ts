@@ -111,7 +111,7 @@ export function resolvePathToRoute(rawPathname: string): ResolvedRoute {
         scrollToCatalog: true,
       };
     }
-    if (/^0[1-9]$/.test(slug)) {
+    if (/^0[12456789]$/.test(slug)) {
       return {
         page: 'home',
         canonicalPath: `/shop/${slug}`,

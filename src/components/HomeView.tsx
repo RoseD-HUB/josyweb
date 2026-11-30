@@ -40,29 +40,47 @@ function ProductCard({ product }: { product: Product }) {
         ? 'S–3XL · Custom Fit'
         : 'S–3XL Ready-to-Wear';
 
+  const isStudioCutout = product.image.startsWith('/assets/aistudio/');
+
   return (
     <article className="group flex flex-col bg-white border border-[#E4E4E0] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md">
       {/* 3:4 Editorial Portrait Frame with Secondary Hover Image */}
-      <div className="relative aspect-[3/4] overflow-hidden bg-[#F2F2F0]">
+      <div
+        className={`relative aspect-[3/4] overflow-hidden ${
+          isStudioCutout ? 'bg-white border-b border-[#F4F4F5]' : 'bg-[#F2F2F0]'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setSelectedProduct(product)}
           className="block w-full h-full text-left cursor-pointer"
         >
-          <img
-            src={product.image}
-            alt={product.name}
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className="w-full h-full object-cover transition-opacity duration-300 group-hover:opacity-0"
-          />
-          <img
-            src={product.secondaryImage}
-            alt={`${product.name} alternate view`}
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className="absolute inset-0 w-full h-full object-cover opacity-0 transition-all duration-500 group-hover:opacity-100 group-hover:scale-103"
-          />
+          {isStudioCutout ? (
+            <img
+              src={product.image}
+              alt={product.name}
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              className="w-full h-full object-contain p-3 transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <>
+              <img
+                src={product.image}
+                alt={product.name}
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                className="w-full h-full object-cover transition-opacity duration-300 group-hover:opacity-0"
+              />
+              <img
+                src={product.secondaryImage}
+                alt={`${product.name} alternate view`}
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                className="absolute inset-0 w-full h-full object-cover opacity-0 transition-all duration-500 group-hover:opacity-100 group-hover:scale-103"
+              />
+            </>
+          )}
         </button>
 
         {/* Quiet Single Status Line (Sold Out only when applicable — zero pill clusters) */}
@@ -146,6 +164,7 @@ export function HomeView() {
     products,
     activeCategoryFilter,
     setActiveCategoryFilter,
+    setActiveCategoryDrawer,
     activeHomeTab,
     setActiveHomeTab,
     setSelectedProduct,
@@ -158,6 +177,9 @@ export function HomeView() {
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
+      if (p.categoryCode === '03') {
+        return false;
+      }
       if (activeCategoryFilter !== 'ALL' && p.categoryCode !== activeCategoryFilter) {
         return false;
       }
@@ -290,7 +312,7 @@ export function HomeView() {
               </button>
               <button
                 type="button"
-                onClick={() => scrollToCatalog('02', 'All')}
+                onClick={() => setActiveCategoryDrawer('02')}
                 className="text-xs font-medium text-[#111113] underline underline-offset-4 hover:text-[#1B365D] cursor-pointer"
               >
                 Browse Category 02
@@ -300,7 +322,7 @@ export function HomeView() {
         </div>
       </section>
 
-      {/* 4. Numbered Category Grid Architecture (01–09) */}
+      {/* 4. Numbered Category Grid Architecture (01–08) */}
       <section className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E4E4E0] pb-6">
           <div>
@@ -308,7 +330,7 @@ export function HomeView() {
               Complete Garment Architecture
             </p>
             <h2 className="font-editorial text-4xl font-medium text-[#111113] mt-1">
-              Explore All Nine Lines (01–09)
+              Explore All Eight Lines (01–08)
             </h2>
           </div>
           <p className="text-xs text-[#52525B] max-w-md">
@@ -316,33 +338,40 @@ export function HomeView() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {CATEGORIES.map((cat) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {CATEGORIES.map((cat, idx) => {
             const isSelected = activeCategoryFilter === cat.code;
+            const displayNumber = String(idx + 1).padStart(2, '0');
             return (
               <button
                 key={cat.code}
                 type="button"
-                onClick={() => scrollToCatalog(cat.code, 'All')}
+                onClick={() => setActiveCategoryDrawer(cat.code)}
                 className={`group text-left bg-white border transition-all duration-200 flex items-stretch overflow-hidden cursor-pointer ${
                   isSelected
                     ? 'border-[#1B365D] ring-1 ring-[#1B365D]'
                     : 'border-[#E4E4E0] hover:border-[#111113]'
                 }`}
               >
-                <div className="w-28 sm:w-32 shrink-0 bg-[#F2F2F0] overflow-hidden">
+                <div
+                  className={`w-28 sm:w-32 shrink-0 overflow-hidden ${
+                    cat.image.startsWith('/assets/aistudio/') ? 'bg-white p-1.5 border-r border-[#F4F4F5]' : 'bg-[#F2F2F0]'
+                  }`}
+                >
                   <img
                     src={cat.image}
                     alt={cat.name}
                     referrerPolicy="no-referrer"
                     loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className={`w-full h-full transition-transform duration-300 group-hover:scale-105 ${
+                      cat.image.startsWith('/assets/aistudio/') ? 'object-contain' : 'object-cover'
+                    }`}
                   />
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between">
                   <div>
                     <span className="font-mono text-xs text-[#B48436] font-medium tabular-nums">
-                      {cat.code}.
+                      {displayNumber}.
                     </span>
                     <h3 className="text-sm font-semibold text-[#111113] group-hover:text-[#1B365D] transition-colors mt-1">
                       {cat.name}
@@ -383,7 +412,7 @@ export function HomeView() {
                 onClick={() => setActiveCategoryFilter('ALL')}
                 className="text-xs text-[#1B365D] hover:underline mt-2 cursor-pointer"
               >
-                Reset category filter — show all 01–09 garments
+                Reset category filter — show all 01–08 garments
               </button>
             )}
           </div>

@@ -26,6 +26,7 @@ import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
 import { PredictiveSearchModal } from './components/PredictiveSearchModal';
 import { SizingPolicyModal } from './components/SizingPolicyModal';
 import { BuyerAuthModal } from './components/BuyerAuthModal';
+import { CategoryDrawerModal } from './components/CategoryDrawerModal';
 import { Footer } from './components/Footer';
 import { ADMIN_PROTECTED_PAGES, CUSTOMER_PROTECTED_PAGES } from './lib/routes';
 import { ActivePageView } from './types/josy';
@@ -50,6 +51,7 @@ function StorefrontShell() {
     activePage,
     navigateToPath,
     setActiveCategoryFilter,
+    activeCategoryDrawer,
     setActiveHomeTab,
     toastMessage,
     selectedProduct,
@@ -75,6 +77,7 @@ function StorefrontShell() {
         activePage !== 'home' &&
         activePage !== 'admin-login' &&
         !selectedProduct &&
+        !activeCategoryDrawer &&
         !isCartOpen &&
         !isSearchOpen &&
         !isSizingPolicyOpen &&
@@ -88,6 +91,7 @@ function StorefrontShell() {
   }, [
     activePage,
     selectedProduct,
+    activeCategoryDrawer,
     isCartOpen,
     isSearchOpen,
     isSizingPolicyOpen,
@@ -172,6 +176,7 @@ function StorefrontShell() {
       <Footer />
 
       {/* Overlays & Drawers */}
+      <CategoryDrawerModal />
       <ProductDetailModal />
       <CartCheckoutDrawer />
       <PredictiveSearchModal />
