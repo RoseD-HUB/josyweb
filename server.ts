@@ -38,19 +38,6 @@ import type {
   JobCardGarmentInput,
 } from './server/lib/workshopAnalytics.ts';
 import {
-  getActiveSeedWhitelistEntries,
-  hashWhitelistPassword,
-  isEmailActiveInServerWhitelist,
-  isValidWhitelistEmail,
-  issueWhitelistSessionToken,
-  normalizeWhitelistEmail,
-  setServerWhitelistStatus,
-  upsertServerWhitelistEntry,
-  verifyRegisteredWhitelistCredentials,
-  verifyWhitelistPassword,
-  verifyWhitelistSessionToken,
-} from './server/lib/whitelistCrypto.ts';
-import {
   buildContentSecurityPolicy,
   getStrictAllowedOrigins,
 } from './server/lib/securityHeaders.ts';
@@ -222,11 +209,6 @@ async function createServer() {
     windowMs: 60_000,
     maxRequests: 25,
     keyPrefix: 'api-write',
-  });
-  const whitelistAuthRateLimiter = createRateLimiter({
-    windowMs: 15 * 60_000,
-    maxRequests: 20,
-    keyPrefix: 'whitelist-auth',
   });
 
   app.use('/api', apiRateLimiter);
@@ -705,150 +687,6 @@ async function createServer() {
       emailVerified: Boolean(authUser?.email_verified),
       role: isVerifiedStudioAdmin(authUser) ? 'admin' : 'buyer',
     });
-  });
-
-  app.post(
-    '/api/admin/whitelist/hash-password',
-    writeRateLimiter,
-    requireFirebaseAuth,
-    requireVerifiedStudioAdmin,
-    (req: AuthenticatedRequest, res) => {
-      const body = req.body as Record<string, unknown>;
-      const password = typeof body.password === 'string' ? body.password : '';
-      const email = normalizeWhitelistEmail(cleanText(body.email, 180));
-      const displayName = cleanText(body.displayName, 120);
-      const note = cleanText(body.note, 240);
-
-      if (password.length < 6 || password.length > 128) {
-        res.status(400).json({ error: 'Password must be between 6 and 128 characters.' });
-        return;
-      }
-      const { passwordHash, passwordSalt } = hashWhitelistPassword(password);
-      if (email && isValidWhitelistEmail(email)) {
-        upsertServerWhitelistEntry({
-          email,
-          displayName: displayName || 'Josy Member',
-          passwordHash,
-          passwordSalt,
-          active: true,
-          note,
-        });
-      }
-      res.status(200).json({ passwordHash, passwordSalt });
-    }
-  );
-
-  app.get(
-    '/api/admin/whitelist/seed-entries',
-    requireFirebaseAuth,
-    requireVerifiedStudioAdmin,
-    (_req: AuthenticatedRequest, res) => {
-      res.status(200).json({ entries: getActiveSeedWhitelistEntries() });
-    }
-  );
-
-  app.post(
-    '/api/admin/whitelist/status',
-    writeRateLimiter,
-    requireFirebaseAuth,
-    requireVerifiedStudioAdmin,
-    (req: AuthenticatedRequest, res) => {
-      const body = req.body as Record<string, unknown>;
-      const email = normalizeWhitelistEmail(cleanText(body.email, 180));
-      const active = Boolean(body.active);
-      const removed = Boolean(body.removed);
-      if (!isValidWhitelistEmail(email)) {
-        res.status(400).json({ error: 'Invalid email address.' });
-        return;
-      }
-      setServerWhitelistStatus(email, active, removed);
-      res.status(200).json({ ok: true });
-    }
-  );
-
-  app.post(
-    '/api/auth/verify-whitelist-password',
-    whitelistAuthRateLimiter,
-    requireFirebaseAuth,
-    (req: AuthenticatedRequest, res) => {
-      const body = req.body as Record<string, unknown>;
-      const password = typeof body.password === 'string' ? body.password : '';
-      const passwordHash = cleanText(body.passwordHash, 128);
-      const passwordSalt = cleanText(body.passwordSalt, 32);
-      const useServerRegistry = Boolean(body.useServerRegistry);
-
-      if (password.length < 6 || password.length > 128) {
-        res.status(400).json({ valid: false, error: 'Invalid password length.' });
-        return;
-      }
-
-      if (useServerRegistry) {
-        const callerEmail = req.authUser?.email || '';
-        const match = verifyRegisteredWhitelistCredentials(callerEmail, password);
-        res.status(200).json({
-          valid: match.valid,
-          displayName: match.displayName,
-        });
-        return;
-      }
-
-      const valid = verifyWhitelistPassword(password, passwordHash, passwordSalt);
-      res.status(200).json({ valid });
-    }
-  );
-
-  app.post('/api/auth/whitelist-login', whitelistAuthRateLimiter, (req, res) => {
-    const body = req.body as Record<string, unknown>;
-    const email = normalizeWhitelistEmail(cleanText(body.email, 180));
-    const password = typeof body.password === 'string' ? body.password : '';
-
-    if (!isValidWhitelistEmail(email) || password.length < 6 || password.length > 128) {
-      res.status(401).json({ ok: false, error: 'Invalid email or password.' });
-      return;
-    }
-
-    const match = verifyRegisteredWhitelistCredentials(email, password);
-    if (!match.valid || !match.email) {
-      res.status(401).json({
-        ok: false,
-        error: 'Access denied: invalid credentials or email is not active on the whitelist.',
-      });
-      return;
-    }
-
-    const session = issueWhitelistSessionToken(match.email, match.displayName || 'Josy Member');
-    res.status(200).json({
-      ok: true,
-      email: match.email,
-      displayName: match.displayName || 'Josy Member',
-      token: session.token,
-      expiresAt: session.expiresAt,
-    });
-  });
-
-  app.get('/api/auth/whitelist-session', (req, res) => {
-    const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-    if (!token) {
-      res.status(401).json({ valid: false });
-      return;
-    }
-    const verified = verifyWhitelistSessionToken(token);
-    if (!verified.valid) {
-      res.status(401).json({ valid: false });
-      return;
-    }
-    res.status(200).json({
-      valid: true,
-      email: verified.email,
-      displayName: verified.displayName,
-    });
-  });
-
-  app.get('/api/auth/whitelist-check', requireFirebaseAuth, (req: AuthenticatedRequest, res) => {
-    const email = req.authUser?.email || '';
-    const check = isEmailActiveInServerWhitelist(email);
-    res.status(200).json(check);
   });
 
   app.get('/api/fittings/slots', (req, res) => {

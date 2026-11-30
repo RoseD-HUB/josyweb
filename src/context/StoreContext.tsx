@@ -1,8 +1,8 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
-  deleteUser,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -47,7 +47,6 @@ import {
   ShippingZone,
   SizeCode,
   StoreSettings,
-  WhitelistEntry,
 } from '../types/josy';
 import {
   BESPOKE_PIPELINE,
@@ -58,22 +57,23 @@ import {
   RTW_PIPELINE,
 } from '../data/catalog';
 import {
-  checkServerWhitelistMembership,
   dispatchMilestoneNotification,
-  fetchWhitelistSeedEntriesFromServer,
   forwardStudioInquiryToEmail,
   generateAdminTrackingCode,
-  hashWhitelistPasswordOnServer,
   initializePaymentOnServer,
   isTrustedCheckoutUrl,
-  loginWithServerWhitelistFallback,
   prepareOrderOnServer,
-  syncWhitelistStatusOnServer,
-  verifyWhitelistPasswordOnServer,
 } from '../lib/api';
+import {
+  ADMIN_PROTECTED_PAGES,
+  CUSTOMER_PROTECTED_PAGES,
+  pageToPath,
+  resolvePathToRoute,
+} from '../lib/routes';
 
 const CART_STORAGE_KEY = 'josy_textile_cart_v1';
 const CURRENCY_STORAGE_KEY = 'josy_textile_currency_v1';
+const REDIRECT_STORAGE_KEY = 'josy_textile_post_login_redirect_v1';
 const CATEGORY_CODES: CategoryCode[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09'];
 
 function timestampToIso(value: unknown): string {
@@ -93,6 +93,28 @@ function sanitizeId(raw: string): string {
   return cleaned.length >= 2 ? cleaned : `id-${Date.now()}`;
 }
 
+function readStoredRedirect(): string | null {
+  try {
+    const val = sessionStorage.getItem(REDIRECT_STORAGE_KEY);
+    if (val && val.startsWith('/')) return val;
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeStoredRedirect(path: string | null) {
+  try {
+    if (path && path.startsWith('/')) {
+      sessionStorage.setItem(REDIRECT_STORAGE_KEY, path);
+    } else {
+      sessionStorage.removeItem(REDIRECT_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export interface PlaceOrderInput {
   customerName: string;
   customerEmail: string;
@@ -104,15 +126,23 @@ export interface PlaceOrderInput {
   paymentPlan: PaymentPlan;
 }
 
-export type WorkshopTabId = 'dashboard' | 'queue' | 'catalog' | 'whitelist';
+export type WorkshopTabId = 'dashboard' | 'queue' | 'catalog';
+
+export interface NavigateOptions {
+  replace?: boolean;
+  returnTo?: string;
+}
 
 interface StoreContextValue {
-  // Navigation & UI overlays
+  // Navigation & Routing
   activePage: ActivePageView;
+  currentPath: string;
+  postLoginRedirect: string | null;
   setActivePage: (page: ActivePageView) => void;
+  navigateToPath: (path: string, opts?: NavigateOptions) => void;
+  requireCustomerAuth: (intendedPath: string) => boolean;
   workshopTab: WorkshopTabId;
   setWorkshopTab: (tab: WorkshopTabId) => void;
-  openWhitelistManager: () => void;
   activeCategoryFilter: CategoryCode | 'ALL';
   setActiveCategoryFilter: (cat: CategoryCode | 'ALL') => void;
   activeHomeTab: HomeFilterTab;
@@ -132,26 +162,10 @@ interface StoreContextValue {
   toastMessage: string | null;
   showToast: (msg: string) => void;
 
-  // Auth & Access Whitelist
+  // Auth
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
-  isWhitelistedUser: boolean;
-  whitelistCheckReady: boolean;
-  whitelistError: string | null;
-  whitelistEntries: WhitelistEntry[];
-  signInWithWhitelist: (
-    email: string,
-    password: string
-  ) => Promise<{ user: User | null; error?: string }>;
-  addWhitelistEntry: (input: {
-    email: string;
-    displayName: string;
-    password: string;
-    note?: string;
-  }) => Promise<{ ok: boolean; error?: string }>;
-  toggleWhitelistEntryActive: (emailId: string, active: boolean) => Promise<void>;
-  removeWhitelistEntry: (emailId: string) => Promise<void>;
   signUpWithEmail: (
     fullName: string,
     email: string,
@@ -161,6 +175,7 @@ interface StoreContextValue {
     email: string,
     password: string
   ) => Promise<{ user: User | null; error?: string }>;
+  requestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   signInWithGoogle: () => Promise<User | null>;
   signOutUser: () => Promise<void>;
 
@@ -216,10 +231,24 @@ interface StoreContextValue {
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [activePage, setActivePage] = useState<ActivePageView>('home');
+  const initialRoute = useMemo(
+    () =>
+      resolvePathToRoute(typeof window !== 'undefined' ? window.location.pathname : '/'),
+    []
+  );
+
+  const [activePage, setActivePageState] = useState<ActivePageView>(initialRoute.page);
+  const [currentPath, setCurrentPath] = useState<string>(initialRoute.canonicalPath);
+  const [postLoginRedirect, setPostLoginRedirectState] = useState<string | null>(() =>
+    readStoredRedirect()
+  );
   const [workshopTab, setWorkshopTab] = useState<WorkshopTabId>('dashboard');
-  const [activeCategoryFilter, setActiveCategoryFilter] = useState<CategoryCode | 'ALL'>('ALL');
-  const [activeHomeTab, setActiveHomeTab] = useState<HomeFilterTab>('All');
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<CategoryCode | 'ALL'>(
+    initialRoute.categoryFilter ?? 'ALL'
+  );
+  const [activeHomeTab, setActiveHomeTab] = useState<HomeFilterTab>(
+    initialRoute.homeTab ?? 'All'
+  );
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -228,28 +257,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [authModalMode, setAuthModalMode] = useState<'signup' | 'signin'>('signup');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const openWhitelistManager = () => {
-    setWorkshopTab('whitelist');
-    setActivePage('workshop');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const openAuthModal = (mode: 'signup' | 'signin' = 'signup') => {
-    setAuthModalMode(mode);
-    setIsAuthModalOpen(true);
-  };
-
-  // Auth & Whitelist State
+  // Auth State
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAdminDoc, setIsAdminDoc] = useState(false);
-  const [isWhitelistedUser, setIsWhitelistedUser] = useState(false);
-  const [whitelistCheckReady, setWhitelistCheckReady] = useState(false);
-  const [whitelistError, setWhitelistError] = useState<string | null>(null);
-  const [whitelistEntries, setWhitelistEntries] = useState<WhitelistEntry[]>([]);
-  const whitelistSessionTokenRef = useRef<string | null>(null);
-  const whitelistVerifyInProgressRef = useRef(false);
-  const whitelistSeedSyncedRef = useRef(false);
 
   // Store Data State
   const [currency, setCurrencyState] = useState<CurrencyCode>(() => {
@@ -267,7 +278,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     bespokeCapacityOpen: true,
     splitDepositEnabled: true,
     bespokeLeadWindow: '10–14 business days',
-    whitelistGateEnabled: true,
   });
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -291,12 +301,163 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return isAdminDoc;
   }, [user, isAdminDoc]);
 
-  const showToast = (msg: string) => {
+  const setPostLoginRedirect = useCallback((path: string | null) => {
+    setPostLoginRedirectState(path);
+    writeStoredRedirect(path);
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     window.setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3600);
-  };
+  }, []);
+
+  const openAuthModal = useCallback((mode: 'signup' | 'signin' = 'signup') => {
+    setAuthModalMode(mode);
+    setIsAuthModalOpen(true);
+  }, []);
+
+  const applyBrowserHistory = useCallback((targetPath: string, replace = false) => {
+    if (typeof window === 'undefined') return;
+    if (window.location.pathname !== targetPath) {
+      if (replace) {
+        window.history.replaceState({}, '', targetPath);
+      } else {
+        window.history.pushState({}, '', targetPath);
+      }
+    }
+    setCurrentPath(targetPath);
+  }, []);
+
+  const navigateToPath = useCallback(
+    (path: string, opts?: NavigateOptions) => {
+      const resolved = resolvePathToRoute(path);
+
+      if (opts?.returnTo) {
+        setPostLoginRedirect(opts.returnTo);
+      }
+
+      if (authReady && !user && CUSTOMER_PROTECTED_PAGES.has(resolved.page)) {
+        setPostLoginRedirect(resolved.canonicalPath);
+        applyBrowserHistory('/login', opts?.replace);
+        setActivePageState('login');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (authReady && !user && ADMIN_PROTECTED_PAGES.has(resolved.page)) {
+        applyBrowserHistory('/admin/login', opts?.replace);
+        setActivePageState('admin-login');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (resolved.categoryFilter !== undefined) {
+        setActiveCategoryFilter(resolved.categoryFilter);
+      }
+      if (resolved.homeTab !== undefined) {
+        setActiveHomeTab(resolved.homeTab);
+      }
+
+      applyBrowserHistory(resolved.canonicalPath, opts?.replace);
+      setActivePageState(resolved.page);
+
+      if (resolved.scrollToCatalog) {
+        window.setTimeout(() => {
+          const el = document.getElementById('new-arrivals-catalog');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 60);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [authReady, user, applyBrowserHistory, setPostLoginRedirect]
+  );
+
+  const setActivePage = useCallback(
+    (page: ActivePageView) => {
+      navigateToPath(pageToPath(page));
+    },
+    [navigateToPath]
+  );
+
+  const requireCustomerAuth = useCallback(
+    (intendedPath: string): boolean => {
+      if (user) return true;
+      setPostLoginRedirect(intendedPath);
+      applyBrowserHistory('/login', false);
+      setActivePageState('login');
+      showToast('Please sign in or create an account to continue.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return false;
+    },
+    [user, setPostLoginRedirect, applyBrowserHistory, showToast]
+  );
+
+  // Sync browser back / forward navigation
+  useEffect(() => {
+    const onPopState = () => {
+      const resolved = resolvePathToRoute(window.location.pathname);
+      setCurrentPath(resolved.canonicalPath);
+      setActivePageState(resolved.page);
+      if (resolved.categoryFilter !== undefined) {
+        setActiveCategoryFilter(resolved.categoryFilter);
+      }
+      if (resolved.homeTab !== undefined) {
+        setActiveHomeTab(resolved.homeTab);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Route Guard & Automatic Post-Login Redirect
+  useEffect(() => {
+    if (!authReady) return;
+
+    if (!user && CUSTOMER_PROTECTED_PAGES.has(activePage)) {
+      const intended =
+        currentPath && currentPath !== '/login' && currentPath !== '/signup'
+          ? currentPath
+          : pageToPath(activePage);
+      setPostLoginRedirect(intended);
+      applyBrowserHistory('/login', true);
+      setActivePageState('login');
+      return;
+    }
+
+    if (!user && ADMIN_PROTECTED_PAGES.has(activePage)) {
+      applyBrowserHistory('/admin/login', true);
+      setActivePageState('admin-login');
+      return;
+    }
+
+    if (user && (activePage === 'login' || activePage === 'signup')) {
+      const target = postLoginRedirect || '/profile';
+      setPostLoginRedirect(null);
+      const resolved = resolvePathToRoute(target);
+      applyBrowserHistory(resolved.canonicalPath, true);
+      setActivePageState(resolved.page);
+      return;
+    }
+
+    if (isAdmin && activePage === 'admin-login') {
+      applyBrowserHistory('/admin', true);
+      setActivePageState('workshop');
+    }
+  }, [
+    authReady,
+    user,
+    isAdmin,
+    activePage,
+    currentPath,
+    postLoginRedirect,
+    applyBrowserHistory,
+    setPostLoginRedirect,
+  ]);
 
   const setCurrency = (c: CurrencyCode) => {
     setCurrencyState(c);
@@ -315,86 +476,45 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [cart]);
 
-  // 1. Auth Listener & User Document Bootstrap
+  // 1. Auth Listener & User Document Bootstrap (Open Customer Registration + Admin Detection)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       setIsAdminDoc(false);
 
       if (!firebaseUser) {
-        setIsWhitelistedUser(Boolean(whitelistSessionTokenRef.current));
-        setWhitelistCheckReady(true);
         setAuthReady(true);
         return;
       }
 
-      const isBootstrappedAdmin =
-        Boolean(firebaseUser.emailVerified) &&
-        firebaseUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
-
-      if (isBootstrappedAdmin) {
-        setIsWhitelistedUser(true);
-        setWhitelistError(null);
-        setWhitelistCheckReady(true);
-      }
-
-      if (!whitelistVerifyInProgressRef.current) {
-        try {
-          const userRef = doc(db, 'users', firebaseUser.uid);
-          const snap = await getDoc(userRef);
-          if (!snap.exists()) {
-            await setDoc(userRef, {
-              uid: firebaseUser.uid,
-              displayName: clampStr(firebaseUser.displayName || 'Josy Buyer', 120),
-              email: clampStr(firebaseUser.email || 'buyer@josytextile.com', 180),
-              wishlistIds: [],
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          }
-          // Check optional /admins/{uid} doc
-          const adminSnap = await getDoc(doc(db, 'admins', firebaseUser.uid));
-          const hasAdminDoc = adminSnap.exists();
-          if (hasAdminDoc) {
-            setIsAdminDoc(true);
-            setIsWhitelistedUser(true);
-            setWhitelistError(null);
-          } else if (!isBootstrappedAdmin) {
-            const cleanEmail = firebaseUser.email?.trim().toLowerCase() || '';
-            if (cleanEmail) {
-              const wlSnap = await getDoc(doc(db, 'accessWhitelist', cleanEmail));
-              let allowed = false;
-              if (wlSnap.exists()) {
-                allowed = wlSnap.data().active === true;
-              } else {
-                const token = await firebaseUser.getIdToken();
-                const serverCheck = await checkServerWhitelistMembership(token);
-                allowed = serverCheck.allowed;
-              }
-              setIsWhitelistedUser(allowed);
-              if (!allowed) {
-                setWhitelistError(
-                  'Access restricted: your email is not currently active on the Josy Textile whitelist.'
-                );
-              } else {
-                setWhitelistError(null);
-              }
-            } else {
-              setIsWhitelistedUser(false);
-            }
-          }
-        } catch (err) {
-          console.warn('Profile / whitelist bootstrap check skipped:', err);
-        } finally {
-          setWhitelistCheckReady(true);
+      try {
+        const userRef = doc(db, 'users', firebaseUser.uid);
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+          await setDoc(userRef, {
+            uid: firebaseUser.uid,
+            displayName: clampStr(firebaseUser.displayName || 'Josy Customer', 120),
+            email: clampStr(firebaseUser.email || 'customer@josytextile.com', 180),
+            wishlistIds: [],
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
         }
+
+        const adminSnap = await getDoc(doc(db, 'admins', firebaseUser.uid));
+        if (adminSnap.exists()) {
+          setIsAdminDoc(true);
+        }
+      } catch (err) {
+        console.warn('User profile bootstrap note:', err);
       }
+
       setAuthReady(true);
     });
     return () => unsub();
   }, []);
 
-  // 2. Public Real-Time Storefront Products & Settings Sync
+  // 2. Public Real-Time Storefront Products & Settings Sync (No auth required)
   useEffect(() => {
     const qProducts = query(
       collection(db, 'products'),
@@ -446,7 +566,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             bespokeCapacityOpen: Boolean(d.bespokeCapacityOpen),
             splitDepositEnabled: Boolean(d.splitDepositEnabled),
             bespokeLeadWindow: String(d.bespokeLeadWindow || '10–14 business days'),
-            whitelistGateEnabled: d.whitelistGateEnabled !== false,
           });
         }
       },
@@ -472,7 +591,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setIsSyncingCloud(true);
 
-    // User profile wishlist
     const unsubUser = onSnapshot(
       doc(db, 'users', user.uid),
       (snap) => {
@@ -488,7 +606,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
-    // Private measurement profiles
     const profilesPath = `users/${user.uid}/measurementProfiles`;
     const qProfiles = query(
       collection(db, profilesPath),
@@ -519,7 +636,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
-    // Orders listener (Admin sees all orders; customers see their own orders)
     const isBootstrapped =
       Boolean(user.emailVerified) && user.email === BOOTSTRAPPED_ADMIN_EMAIL;
     const ordersQuery = isBootstrapped
@@ -553,7 +669,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               amountPaidNGN: Number(data.amountPaidNGN || 0),
               balanceDueNGN: Number(data.balanceDueNGN || 0),
               balanceSettled: Boolean(data.balanceSettled),
-              rtwStage: data.rtwStage && data.rtwStage !== 'NONE' ? (data.rtwStage as RtwStage) : undefined,
+              rtwStage:
+                data.rtwStage && data.rtwStage !== 'NONE'
+                  ? (data.rtwStage as RtwStage)
+                  : undefined,
               rtwTrackingCode: data.rtwTrackingCode ? String(data.rtwTrackingCode) : undefined,
               bespokeStage:
                 data.bespokeStage && data.bespokeStage !== 'NONE'
@@ -582,125 +701,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authReady, user]);
 
-  // 3B. Live Access Whitelist Sync (Admin full list + one-time seed sync; Non-admin live revocation check)
-  useEffect(() => {
-    if (!authReady || !user) {
-      setWhitelistEntries([]);
-      whitelistSeedSyncedRef.current = false;
-      return;
-    }
-
-    if (isAdmin) {
-      const unsubAll = onSnapshot(
-        collection(db, 'accessWhitelist'),
-        (snap) => {
-          const entries: WhitelistEntry[] = snap.docs
-            .map((d) => {
-              const data = d.data();
-              return {
-                email: String(data.email || d.id),
-                displayName: String(data.displayName || ''),
-                active: Boolean(data.active),
-                passwordHash: String(data.passwordHash || ''),
-                passwordSalt: String(data.passwordSalt || ''),
-                note: String(data.note || ''),
-                addedByUid: String(data.addedByUid || ''),
-                createdAt: timestampToIso(data.createdAt),
-                updatedAt: timestampToIso(data.updatedAt),
-              };
-            })
-            .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-          setWhitelistEntries(entries);
-
-          // One-time sync of pre-hashed server seed entries into Firestore for Admin visibility & revocation
-          if (!whitelistSeedSyncedRef.current) {
-            whitelistSeedSyncedRef.current = true;
-            const existingIds = new Set(entries.map((e) => e.email.toLowerCase()));
-            void (async () => {
-              const seeds = await fetchWhitelistSeedEntriesFromServer();
-              for (const seed of seeds) {
-                const emailId = seed.email.trim().toLowerCase();
-                if (!existingIds.has(emailId)) {
-                  try {
-                    await setDoc(doc(db, 'accessWhitelist', emailId), {
-                      email: emailId,
-                      displayName: clampStr(seed.displayName || 'Josy Member', 120),
-                      active: seed.active,
-                      passwordHash: seed.passwordHash,
-                      passwordSalt: seed.passwordSalt,
-                      note: clampStr(seed.note || '', 240),
-                      addedByUid: user.uid,
-                      createdAt: serverTimestamp(),
-                      updatedAt: serverTimestamp(),
-                    });
-                  } catch (seedErr) {
-                    console.warn('Whitelist seed sync note:', seedErr);
-                  }
-                }
-              }
-            })();
-          }
-        },
-        (err) => {
-          console.warn('Whitelist admin listener error:', err.message);
-        }
-      );
-      return () => unsubAll();
-    }
-
-    const cleanEmail = user.email?.trim().toLowerCase() || '';
-    if (!cleanEmail) return;
-    const unsubSelf = onSnapshot(
-      doc(db, 'accessWhitelist', cleanEmail),
-      (snap) => {
-        if (whitelistVerifyInProgressRef.current) return;
-        if (snap.exists()) {
-          const allowed = snap.data().active === true;
-          setIsWhitelistedUser(allowed);
-          if (!allowed && settings.whitelistGateEnabled !== false) {
-            setWhitelistError('Your access has been revoked or is not on the approved whitelist.');
-          } else {
-            setWhitelistError(null);
-          }
-        } else {
-          void (async () => {
-            const serverCheck = await checkServerWhitelistMembership();
-            setIsWhitelistedUser(serverCheck.allowed);
-            if (!serverCheck.allowed && settings.whitelistGateEnabled !== false) {
-              setWhitelistError('Your access has been revoked or is not on the approved whitelist.');
-            } else {
-              setWhitelistError(null);
-            }
-          })();
-        }
-      },
-      () => {
-        if (!whitelistVerifyInProgressRef.current) {
-          setIsWhitelistedUser(false);
-        }
-      }
-    );
-    return () => unsubSelf();
-  }, [authReady, user, isAdmin, settings.whitelistGateEnabled]);
-
   // Auth Actions
   const formatFirebaseAuthError = (err: unknown): string => {
     const code = (err as { code?: string })?.code || '';
     if (code === 'auth/email-already-in-use') {
-      return 'An account with this email already exists. Switch to Buyer Sign In.';
+      return 'An account with this email already exists. Switch to Sign In instead.';
     }
     if (code === 'auth/invalid-email') {
       return 'Please enter a valid email address.';
     }
     if (code === 'auth/weak-password') {
-      return 'Password is too weak. Use at least 6 characters.';
+      return 'Password is too weak. Please use at least 6 characters.';
     }
     if (
       code === 'auth/invalid-credential' ||
       code === 'auth/wrong-password' ||
       code === 'auth/user-not-found'
     ) {
-      return 'Invalid email or password. Please check your credentials and retry.';
+      return 'Invalid email or password. Please check your credentials and try again.';
     }
     if (code === 'auth/operation-not-allowed') {
       return 'Email & Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method → Email/Password).';
@@ -711,314 +729,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return 'Authentication could not be completed. Please try again.';
   };
 
-  // Whitelist Access Gate Sign-In (Firebase Auth primary + server-signed fallback if Email/Password provider is pending)
-  const signInWithWhitelist = async (
-    email: string,
-    password: string
-  ): Promise<{ user: User | null; error?: string }> => {
-    const cleanEmail = clampStr(email, 180).toLowerCase();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return { user: null, error: 'Please enter a valid email address.' };
-    }
-    if (password.length < 6) {
-      return { user: null, error: 'Password must be at least 6 characters.' };
-    }
-
-    const attemptServerFallback = async (): Promise<{ user: User | null; error?: string }> => {
-      const serverLogin = await loginWithServerWhitelistFallback({
-        email: cleanEmail,
-        password,
-      });
-      if (!serverLogin.ok || !serverLogin.token) {
-        const errMsg =
-          serverLogin.error ||
-          'Access denied: invalid credentials or email is not active on the whitelist.';
-        setWhitelistError(errMsg);
-        return { user: null, error: errMsg };
-      }
-      whitelistSessionTokenRef.current = serverLogin.token;
-      setIsWhitelistedUser(true);
-      setWhitelistCheckReady(true);
-      setWhitelistError(null);
-      showToast(`Welcome to Josy Textile, ${serverLogin.displayName || 'Member'}`);
-      return { user: null };
-    };
-
-    whitelistVerifyInProgressRef.current = true;
-    setWhitelistError(null);
-
-    try {
-      // Attempt 1: Existing Firebase Auth user
-      try {
-        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-        const signedUser = cred.user;
-        const isBootstrapped =
-          Boolean(signedUser.emailVerified) &&
-          signedUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
-
-        if (isBootstrapped) {
-          setIsWhitelistedUser(true);
-          setWhitelistCheckReady(true);
-          showToast('Welcome back, Studio Administrator');
-          return { user: signedUser };
-        }
-
-        const wlSnap = await getDoc(doc(db, 'accessWhitelist', cleanEmail));
-        if (wlSnap.exists()) {
-          if (wlSnap.data().active !== true) {
-            await signOut(auth);
-            setIsWhitelistedUser(false);
-            const deniedMsg =
-              'Access denied: this email is not currently active on the Josy Textile whitelist.';
-            setWhitelistError(deniedMsg);
-            return { user: null, error: deniedMsg };
-          }
-          setIsWhitelistedUser(true);
-          setWhitelistCheckReady(true);
-          showToast(
-            `Welcome to Josy Textile, ${wlSnap.data().displayName || signedUser.displayName || 'Member'}`
-          );
-          return { user: signedUser };
-        }
-
-        // Not yet synced to Firestore: verify against server-side pre-hashed whitelist registry
-        const token = await signedUser.getIdToken();
-        const serverVerify = await verifyWhitelistPasswordOnServer({
-          password,
-          useServerRegistry: true,
-          idToken: token,
-        });
-        if (!serverVerify.valid) {
-          await signOut(auth);
-          setIsWhitelistedUser(false);
-          const deniedMsg =
-            'Access denied: this email is not currently active on the Josy Textile whitelist.';
-          setWhitelistError(deniedMsg);
-          return { user: null, error: deniedMsg };
-        }
-
-        setIsWhitelistedUser(true);
-        setWhitelistCheckReady(true);
-        showToast(
-          `Welcome to Josy Textile, ${serverVerify.displayName || signedUser.displayName || 'Member'}`
-        );
-        return { user: signedUser };
-      } catch (signInErr) {
-        const code = (signInErr as { code?: string })?.code || '';
-        if (code === 'auth/operation-not-allowed') {
-          return await attemptServerFallback();
-        }
-        if (
-          code !== 'auth/invalid-credential' &&
-          code !== 'auth/user-not-found' &&
-          code !== 'auth/wrong-password'
-        ) {
-          const msg = formatFirebaseAuthError(signInErr);
-          setWhitelistError(msg);
-          return { user: null, error: msg };
-        }
-      }
-
-      // Attempt 2: First-time activation using Admin-assigned whitelisted email & salted scrypt password
-      try {
-        const createdCred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-        const createdUser = createdCred.user;
-
-        try {
-          const wlSnap = await getDoc(doc(db, 'accessWhitelist', cleanEmail));
-          const token = await createdUser.getIdToken();
-          let assignedName = 'Josy Member';
-          let passwordValid = false;
-
-          if (wlSnap.exists()) {
-            if (wlSnap.data().active !== true) {
-              await deleteUser(createdUser);
-              setIsWhitelistedUser(false);
-              const deniedMsg =
-                'Access denied: this email is not currently active on the Josy Textile whitelist.';
-              setWhitelistError(deniedMsg);
-              return { user: null, error: deniedMsg };
-            }
-            const wlData = wlSnap.data();
-            assignedName = clampStr(String(wlData.displayName || 'Josy Member'), 120);
-            const verified = await verifyWhitelistPasswordOnServer({
-              password,
-              passwordHash: String(wlData.passwordHash || ''),
-              passwordSalt: String(wlData.passwordSalt || ''),
-              idToken: token,
-            });
-            passwordValid = verified.valid;
-          } else {
-            const verified = await verifyWhitelistPasswordOnServer({
-              password,
-              useServerRegistry: true,
-              idToken: token,
-            });
-            passwordValid = verified.valid;
-            if (verified.displayName) {
-              assignedName = clampStr(verified.displayName, 120);
-            }
-          }
-
-          if (!passwordValid) {
-            await deleteUser(createdUser);
-            setIsWhitelistedUser(false);
-            const wrongMsg =
-              'Access denied: invalid credentials or email is not on the approved whitelist.';
-            setWhitelistError(wrongMsg);
-            return { user: null, error: wrongMsg };
-          }
-
-          await updateProfile(createdUser, { displayName: assignedName });
-          await setDoc(doc(db, 'users', createdUser.uid), {
-            uid: createdUser.uid,
-            displayName: assignedName,
-            email: cleanEmail,
-            wishlistIds: [],
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-
-          setIsWhitelistedUser(true);
-          setWhitelistCheckReady(true);
-          showToast(`Welcome to Josy Textile, ${assignedName}`);
-          return { user: createdUser };
-        } catch {
-          try {
-            await deleteUser(createdUser);
-          } catch {
-            await signOut(auth);
-          }
-          setIsWhitelistedUser(false);
-          const failMsg = 'Unable to verify whitelist credentials. Please try again.';
-          setWhitelistError(failMsg);
-          return { user: null, error: failMsg };
-        }
-      } catch (createErr) {
-        const code = (createErr as { code?: string })?.code || '';
-        if (code === 'auth/operation-not-allowed') {
-          return await attemptServerFallback();
-        }
-        const msg =
-          code === 'auth/email-already-in-use'
-            ? 'Invalid password for this whitelisted email. Please check your password and retry.'
-            : formatFirebaseAuthError(createErr);
-        setWhitelistError(msg);
-        return { user: null, error: msg };
-      }
-    } finally {
-      whitelistVerifyInProgressRef.current = false;
-      setWhitelistCheckReady(true);
-    }
-  };
-
-  // Admin: Add Approved Email & Salted Password Hash to Whitelist
-  const addWhitelistEntry = async (input: {
-    email: string;
-    displayName: string;
-    password: string;
-    note?: string;
-  }): Promise<{ ok: boolean; error?: string }> => {
-    if (!isAdmin || !user) {
-      return { ok: false, error: 'Only verified Studio Administrators can manage the whitelist.' };
-    }
-    const cleanEmail = clampStr(input.email, 180).toLowerCase();
-    const cleanName = clampStr(input.displayName, 120);
-    const cleanNote = clampStr(input.note || '', 240);
-
-    if (!/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(cleanEmail)) {
-      return { ok: false, error: 'Please enter a valid email address.' };
-    }
-    if (cleanName.length < 1) {
-      return { ok: false, error: 'Please provide a member name or label.' };
-    }
-    if (input.password.length < 6 || input.password.length > 128) {
-      return { ok: false, error: 'Password must be between 6 and 128 characters.' };
-    }
-
-    const hashed = await hashWhitelistPasswordOnServer(input.password, {
-      email: cleanEmail,
-      displayName: cleanName,
-      note: cleanNote,
-    });
-    if (!hashed) {
-      return { ok: false, error: 'Unable to hash password on backend server. Please retry.' };
-    }
-
-    const path = `accessWhitelist/${cleanEmail}`;
-    const entryRef = doc(db, 'accessWhitelist', cleanEmail);
-    try {
-      const existingSnap = await getDoc(entryRef);
-      if (existingSnap.exists()) {
-        await updateDoc(entryRef, {
-          displayName: cleanName,
-          active: true,
-          passwordHash: hashed.passwordHash,
-          passwordSalt: hashed.passwordSalt,
-          note: cleanNote,
-          updatedAt: serverTimestamp(),
-        });
-        showToast(`Updated whitelist credentials for ${cleanEmail}`);
-      } else {
-        await setDoc(entryRef, {
-          email: cleanEmail,
-          displayName: cleanName,
-          active: true,
-          passwordHash: hashed.passwordHash,
-          passwordSalt: hashed.passwordSalt,
-          note: cleanNote,
-          addedByUid: user.uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        showToast(`Added ${cleanEmail} to Josy Textile access whitelist`);
-      }
-      return { ok: true };
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, path);
-      return { ok: false, error: 'Unable to save whitelist entry.' };
-    }
-  };
-
-  const toggleWhitelistEntryActive = async (emailId: string, active: boolean) => {
-    if (!isAdmin) return;
-    const path = `accessWhitelist/${emailId}`;
-    try {
-      await updateDoc(doc(db, 'accessWhitelist', emailId), {
-        active,
-        updatedAt: serverTimestamp(),
-      });
-      void syncWhitelistStatusOnServer({ email: emailId, active, removed: false });
-      showToast(active ? `Restored access for ${emailId}` : `Revoked access for ${emailId}`);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, path);
-    }
-  };
-
-  const removeWhitelistEntry = async (emailId: string) => {
-    if (!isAdmin) return;
-    const path = `accessWhitelist/${emailId}`;
-    try {
-      await deleteDoc(doc(db, 'accessWhitelist', emailId));
-      void syncWhitelistStatusOnServer({ email: emailId, active: false, removed: true });
-      showToast(`Removed ${emailId} from access whitelist`);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, path);
-    }
-  };
-
   const signUpWithEmail = async (
     fullName: string,
     email: string,
     password: string
   ): Promise<{ user: User | null; error?: string }> => {
     try {
-      const cleanName = clampStr(fullName, 120) || 'Josy Buyer';
-      const cleanEmail = clampStr(email, 180);
+      const cleanName = clampStr(fullName, 120) || 'Josy Customer';
+      const cleanEmail = clampStr(email, 180).toLowerCase();
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
       await updateProfile(cred.user, { displayName: cleanName });
 
-      // Bootstrap initial buyer document (create-only)
       try {
         await setDoc(doc(db, 'users', cred.user.uid), {
           uid: cred.user.uid,
@@ -1029,10 +750,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           updatedAt: serverTimestamp(),
         });
       } catch (docErr) {
-        console.warn('Initial buyer profile bootstrap note:', docErr);
+        console.warn('Initial customer profile bootstrap note:', docErr);
       }
 
-      showToast(`Buyer account created for ${cleanName}`);
+      showToast(`Welcome to Josy Textile, ${cleanName}`);
       return { user: cred.user };
     } catch (err) {
       return { user: null, error: formatFirebaseAuthError(err) };
@@ -1044,11 +765,36 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     password: string
   ): Promise<{ user: User | null; error?: string }> => {
     try {
-      const cred = await signInWithEmailAndPassword(auth, clampStr(email, 180), password);
+      const cred = await signInWithEmailAndPassword(
+        auth,
+        clampStr(email, 180).toLowerCase(),
+        password
+      );
       showToast(`Signed in as ${cred.user.displayName || cred.user.email}`);
       return { user: cred.user };
     } catch (err) {
       return { user: null, error: formatFirebaseAuthError(err) };
+    }
+  };
+
+  const requestPasswordReset = async (
+    email: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const cleanEmail = clampStr(email, 180).toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Please enter a valid email address.' };
+    }
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      showToast('Password reset link sent to your email.');
+      return { ok: true };
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/user-not-found') {
+        // Avoid revealing whether an email is registered
+        return { ok: true };
+      }
+      return { ok: false, error: formatFirebaseAuthError(err) };
     }
   };
 
@@ -1067,13 +813,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOutUser = async () => {
-    whitelistSessionTokenRef.current = null;
-    setIsWhitelistedUser(false);
+    setPostLoginRedirect(null);
+    const shouldReturnHome =
+      CUSTOMER_PROTECTED_PAGES.has(activePage) || ADMIN_PROTECTED_PAGES.has(activePage);
     await signOut(auth);
+    if (shouldReturnHome) {
+      applyBrowserHistory('/', true);
+      setActivePageState('home');
+    }
     showToast('Signed out of Josy Textile');
   };
 
-  // Cart Actions
+  // Cart Actions (Accessible to unauthenticated guests)
   const addToCart = (item: Omit<CartItem, 'id'>) => {
     setCart((prev) => {
       if (item.selectedMode === 'RTW') {
@@ -1091,7 +842,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return updated;
         }
       }
-      return [...prev, { ...item, id: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` }];
+      return [
+        ...prev,
+        { ...item, id: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` },
+      ];
     });
     setIsCartOpen(true);
     showToast(
@@ -1117,7 +871,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = () => setCart([]);
 
-  // Wishlist (Local session curation for buyers; cloud update strictly admin-only)
+  // Wishlist (Local session curation for shoppers; cloud sync for admin)
   const toggleWishlist = async (productId: string) => {
     const next = wishlistIds.includes(productId)
       ? wishlistIds.filter((id) => id !== productId)
@@ -1141,14 +895,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  // Measurement Profiles (Buyers can create new profiles; only Studio Admins can edit or delete)
+  // Measurement Profiles (Customers can create new profiles; only Studio Admins can edit or delete)
   const saveMeasurementProfile = async (
     profile: Omit<MeasurementProfile, 'id' | 'updatedAt'>,
     existingId?: string
   ): Promise<MeasurementProfile | null> => {
     if (!user) {
-      openAuthModal('signup');
-      showToast('Create a buyer account or sign in to save your measurements.');
+      requireCustomerAuth('/bespoke');
       return null;
     }
 
@@ -1162,15 +915,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const cleanNotes = clampStr(profile.notes || '', 500);
     const path = `users/${user.uid}/measurementProfiles/${profileId}`;
 
-    // Ensure parent user document exists for Master Gate
     try {
       const parentRef = doc(db, 'users', user.uid);
       const parentSnap = await getDoc(parentRef);
       if (!parentSnap.exists()) {
         await setDoc(parentRef, {
           uid: user.uid,
-          displayName: clampStr(user.displayName || 'Josy Buyer', 120),
-          email: clampStr(user.email || 'buyer@josytextile.com', 180),
+          displayName: clampStr(user.displayName || 'Josy Customer', 120),
+          email: clampStr(user.email || 'customer@josytextile.com', 180),
           wishlistIds: [],
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -1234,11 +986,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Place Order (Buyers can create new orders)
+  // Place Order (Customer-Protected)
   const placeOrder = async (input: PlaceOrderInput): Promise<Order | null> => {
     if (!user) {
-      openAuthModal('signup');
-      showToast('Please create a buyer account or sign in to place your order.');
+      requireCustomerAuth('/checkout');
       return null;
     }
     const activeUser = user;
@@ -1282,7 +1033,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ? prepared.amountPaidNGN
       : isPaymentPending
         ? 0
-        : rtwSubtotal + (useSplit ? Math.round(bespokeSubtotal * 0.6) : bespokeSubtotal) + shippingNGN;
+        : rtwSubtotal +
+          (useSplit ? Math.round(bespokeSubtotal * 0.6) : bespokeSubtotal) +
+          shippingNGN;
     const balanceDueNGN = prepared ? prepared.balanceDueNGN : totalNGN - amountPaidNGN;
     const balanceSettled = prepared ? prepared.balanceSettled : balanceDueNGN === 0;
     const paymentGatewayLabel = prepared?.paymentGatewayLabel || input.paymentGateway;
@@ -1307,7 +1060,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
     ];
 
-    // Strip any oversized base64 reference images (> 180KB) defensively to keep Firestore docs sleek
     const cleanBespokeItems = bespokeItems.map((item) => {
       if (
         item.bespokeSpec?.referencePhotoDataUrl &&
@@ -1358,7 +1110,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       await setDoc(doc(db, 'orders', orderId), docPayload);
 
-      // Decrement RTW stock locally (and in Firestore if current user is admin)
       if (rtwItems.length > 0) {
         setProducts((prev) =>
           prev.map((prod) => {
@@ -1377,7 +1128,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       clearCart();
       setIsCartOpen(false);
-      setActivePage('account');
+      navigateToPath('/orders');
 
       const amountMajor =
         Math.round((amountPaidNGN || totalNGN) * CURRENCY_META[currency].rateFromNGN * 100) / 100;
@@ -1422,7 +1173,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Settle Remaining 40% Balance (Admin-confirmed record update only)
   const settleBespokeBalance = async (orderId: string) => {
     if (!isAdmin) {
-      showToast('Order payment updates are confirmed by Studio Administrators. Contact 07032802844 or josephwingie@gmail.com.');
+      showToast(
+        'Order payment updates are confirmed by Studio Administrators. Contact 07032802844 or josephwingie@gmail.com.'
+      );
       return;
     }
     const target = orders.find((o) => o.id === orderId);
@@ -1435,7 +1188,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         timestamp: nowDisplay,
         stage: 'Balance Settled (40%)',
         channel: target.whatsappOptIn ? ('Email & WhatsApp' as const) : ('Email' as const),
-        message: 'Remaining 40% luxury balance settled upon Quality Control. Cleared for dispatch.',
+        message:
+          'Remaining 40% luxury balance settled upon Quality Control. Cleared for dispatch.',
       },
     ].slice(-30);
 
@@ -1693,7 +1447,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
-  // Contact Inquiry / Studio Request (Buyers can create requests)
+  // Contact Inquiry / Studio Request
   const submitContactInquiry = async (data: {
     name: string;
     email: string;
@@ -1702,7 +1456,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }): Promise<boolean> => {
     if (!user) {
       openAuthModal('signup');
-      showToast('Please create a buyer account or sign in to submit a studio request.');
+      showToast('Please create an account or sign in to submit a studio request.');
       return false;
     }
 
@@ -1738,10 +1492,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <StoreContext.Provider
       value={{
         activePage,
+        currentPath,
+        postLoginRedirect,
         setActivePage,
+        navigateToPath,
+        requireCustomerAuth,
         workshopTab,
         setWorkshopTab,
-        openWhitelistManager,
         activeCategoryFilter,
         setActiveCategoryFilter,
         activeHomeTab,
@@ -1763,16 +1520,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         user,
         authReady,
         isAdmin,
-        isWhitelistedUser,
-        whitelistCheckReady,
-        whitelistError,
-        whitelistEntries,
-        signInWithWhitelist,
-        addWhitelistEntry,
-        toggleWhitelistEntryActive,
-        removeWhitelistEntry,
         signUpWithEmail,
         signInWithEmail,
+        requestPasswordReset,
         signInWithGoogle,
         signOutUser,
         currency,

@@ -20,7 +20,7 @@ const ANNOUNCEMENTS = [
 export function Header() {
   const {
     activePage,
-    setActivePage,
+    navigateToPath,
     setActiveCategoryFilter,
     setActiveHomeTab,
     currency,
@@ -30,9 +30,7 @@ export function Header() {
     setIsSearchOpen,
     user,
     isAdmin,
-    workshopTab,
     setWorkshopTab,
-    openWhitelistManager,
   } = useStore();
 
   const [bannerDismissed, setBannerDismissed] = useState(false);
@@ -67,20 +65,17 @@ export function Header() {
   }, []);
 
   const navigateToCategory = (code: CategoryCode | 'ALL') => {
-    setActiveCategoryFilter(code);
-    setActiveHomeTab('All');
-    setActivePage('home');
     setMegaOpen(false);
-    window.setTimeout(() => {
-      const el = document.getElementById('new-arrivals-catalog');
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
+    if (code === 'ALL') {
+      navigateToPath('/shop');
+    } else {
+      navigateToPath(`/shop/${code}`);
+    }
   };
 
-  const handleNavClick = (page: typeof activePage) => {
-    setActivePage(page);
+  const handlePathClick = (path: string) => {
     setMegaOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateToPath(path);
   };
 
   return (
@@ -102,7 +97,7 @@ export function Header() {
         </div>
       )}
 
-      {/* Row 1: Prominent Logo (Larger on First Page) + Utility Controls */}
+      {/* Row 1: Prominent Logo + Utility Controls */}
       <header
         className={`max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 transition-all ${
           isHomePage ? 'py-3.5 sm:py-4' : 'py-2.5'
@@ -111,7 +106,7 @@ export function Header() {
         {/* Clicking the Logo Opens the Dedicated Brand House Page */}
         <button
           type="button"
-          onClick={() => handleNavClick('brand-house')}
+          onClick={() => handlePathClick('/brand-house')}
           title="Open The House of Josy Textile Brand Page"
           aria-label="Open The House of Josy Textile Brand Page"
           className="shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
@@ -123,7 +118,7 @@ export function Header() {
           />
         </button>
 
-        {/* Compact Utilities + Primary Bag Action */}
+        {/* Compact Utilities + Always-Visible Sign In / Account + Bag Action */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Live Currency Switcher */}
           <div className="relative" ref={currencyRef}>
@@ -168,20 +163,23 @@ export function Header() {
             <Search className="w-[18px] h-[18px]" />
           </button>
 
-          {/* Compact User Status */}
+          {/* Always-Visible Sign In / Account Link */}
           <button
             type="button"
-            onClick={() => handleNavClick('account')}
-            aria-label="My Account and Orders"
-            className={`hidden sm:flex h-9 px-2.5 items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activePage === 'account' || activePage === 'workshop'
-                ? 'text-[#1B365D]'
-                : 'text-[#27272A] hover:text-[#111113]'
+            onClick={() => handlePathClick(user ? '/profile' : '/login')}
+            aria-label={user ? 'My Account' : 'Sign In or Create Account'}
+            className={`flex h-9 px-2.5 sm:px-3 items-center gap-1.5 text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activePage === 'account' ||
+              activePage === 'orders' ||
+              activePage === 'login' ||
+              activePage === 'signup'
+                ? 'border-[#1B365D] text-[#1B365D] bg-[#F8FAFC]'
+                : 'border-[#E4E4E0] text-[#27272A] hover:border-[#111113] hover:text-[#111113]'
             }`}
           >
-            <UserIcon className="w-[17px] h-[17px]" />
+            <UserIcon className="w-[16px] h-[16px]" />
             <span>
-              {user ? (isAdmin ? 'Admin' : user.displayName?.split(' ')[0] || 'Buyer') : 'Sign In'}
+              {user ? user.displayName?.split(' ')[0] || 'Account' : 'Sign In'}
             </span>
           </button>
 
@@ -210,7 +208,7 @@ export function Header() {
               onClick={() => {
                 setActiveCategoryFilter('ALL');
                 setActiveHomeTab('All');
-                handleNavClick('home');
+                handlePathClick('/');
               }}
               className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
                 activePage === 'home'
@@ -232,7 +230,7 @@ export function Header() {
                   : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
               }`}
             >
-              <span>Shop RTW</span>
+              <span>Shop</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-150 ${
                   megaOpen ? 'rotate-180' : ''
@@ -242,7 +240,7 @@ export function Header() {
 
             <button
               type="button"
-              onClick={() => handleNavClick('custom-tailoring')}
+              onClick={() => handlePathClick('/bespoke')}
               className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
                 activePage === 'custom-tailoring'
                   ? 'text-[#111113] border-[#111113] font-semibold'
@@ -254,19 +252,19 @@ export function Header() {
 
             <button
               type="button"
-              onClick={() => handleNavClick('story')}
+              onClick={() => handlePathClick('/about')}
               className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
                 activePage === 'story'
                   ? 'text-[#111113] border-[#111113] font-semibold'
                   : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
               }`}
             >
-              Our Story
+              About
             </button>
 
             <button
               type="button"
-              onClick={() => handleNavClick('contact')}
+              onClick={() => handlePathClick('/contact')}
               className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
                 activePage === 'contact'
                   ? 'text-[#111113] border-[#111113] font-semibold'
@@ -278,51 +276,47 @@ export function Header() {
 
             <button
               type="button"
-              onClick={() => handleNavClick('account')}
+              onClick={() => handlePathClick('/faq')}
               className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                activePage === 'account'
+                activePage === 'faq'
                   ? 'text-[#111113] border-[#111113] font-semibold'
                   : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
               }`}
             >
-              My Account &amp; Order Tracker
+              FAQ
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handlePathClick('/orders')}
+              className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
+                activePage === 'orders' || activePage === 'account'
+                  ? 'text-[#111113] border-[#111113] font-semibold'
+                  : 'border-transparent hover:text-[#111113] hover:border-[#A1A1AA]'
+              }`}
+            >
+              Orders &amp; Account
             </button>
 
             {isAdmin && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWorkshopTab('dashboard');
-                    handleNavClick('workshop');
-                  }}
-                  className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                    activePage === 'workshop' && workshopTab !== 'whitelist'
-                      ? 'text-[#1B365D] border-[#1B365D] font-semibold'
-                      : 'border-transparent text-[#1B365D] hover:border-[#1B365D]'
-                  }`}
-                >
-                  Workshop Portal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMegaOpen(false);
-                    openWhitelistManager();
-                  }}
-                  className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
-                    activePage === 'workshop' && workshopTab === 'whitelist'
-                      ? 'text-[#B48436] border-[#B48436] font-semibold'
-                      : 'border-transparent text-[#B48436] hover:border-[#B48436]'
-                  }`}
-                >
-                  Access Whitelist
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  setWorkshopTab('dashboard');
+                  handlePathClick('/admin');
+                }}
+                className={`h-full flex items-center whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
+                  activePage === 'workshop'
+                    ? 'text-[#1B365D] border-[#1B365D] font-semibold'
+                    : 'border-transparent text-[#1B365D] hover:border-[#1B365D]'
+                }`}
+              >
+                Admin Portal
+              </button>
             )}
           </nav>
 
-          {/* Shop RTW 9-Category Mega-Dropdown Panel */}
+          {/* Shop 9-Category Mega-Dropdown Panel */}
           {megaOpen && (
             <div className="absolute left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 top-full mt-1 sm:w-[740px] max-w-[94vw] bg-white border border-[#E4E4E0] shadow-xl p-6 sm:p-7 z-50">
               <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#E4E4E0]">

@@ -838,25 +838,33 @@ const TIME_SLOTS = [
 
 const STUDIO_FAQS = [
   {
-    q: 'Do I need a buyer account to send a studio request or place an order?',
-    a: 'Yes. Create a free buyer account with your email and password so your orders, fitting requests, and measurements stay tied securely to your client hub.',
+    q: 'Can I browse collections and add pieces to my bag without signing in?',
+    a: 'Yes. Anyone can explore the full Josy Textile catalog, inspect fabric swatches, view size guides, and build a shopping bag without an account. You only need to sign in or create a free customer account when completing checkout, submitting custom tailoring measurements, or tracking orders.',
+  },
+  {
+    q: 'How do I create a customer account?',
+    a: 'Click Sign In in the top bar and choose Create Account. Register freely with your full name, email address, and password—no invitation or prior approval is required.',
   },
   {
     q: 'How does the 60% / 40% luxury payment option work?',
-    a: 'For custom-tailored garments, you can pay a 60% production deposit at checkout. Once your garment passes our 18-point Quality Control at Isoko Road, the remaining 40% balance clears it for dispatch.',
+    a: 'For custom-tailored garments, you can choose a 60% production deposit at checkout. Once your garment passes our 18-point Quality Control at Isoko Road, the remaining 40% balance clears it for dispatch.',
   },
   {
     q: 'Can you tailor garments for clients living outside Nigeria?',
-    a: 'Yes. Select Virtual Diaspora Video Fitting above, enter your 9 body dimensions in inches or centimeters, and we dispatch globally via DHL Express.',
+    a: 'Yes. Select Virtual Diaspora Video Fitting on our Contact page or enter your 9 body dimensions in inches or centimeters inside the Custom Tailoring Studio, and we dispatch globally via DHL Express.',
   },
   {
-    q: 'Can buyers edit or delete submitted orders on the platform?',
-    a: 'To protect cutting schedules and textile allocation, submitted orders and requests are locked against edits or deletions. Contact our studio concierge at 07032802844 or josephwingie@gmail.com for any authorized adjustments.',
+    q: 'How long do Ready-to-Wear and Custom-Tailored orders take?',
+    a: 'Ready-to-Wear sizes (S–3XL) dispatch within 24–48 hours from Ughelli. Custom-tailored garments typically complete in 10–14 business days depending on hand embroidery complexity.',
+  },
+  {
+    q: 'Can customers edit or cancel submitted orders directly?',
+    a: 'To protect cutting schedules and textile allocation, submitted orders and measurement files are locked once confirmed. Contact our studio concierge at 07032802844 or josephwingie@gmail.com for any authorized adjustments.',
   },
 ];
 
 export function ContactPage() {
-  const { submitContactInquiry, user, openAuthModal, showToast } = useStore();
+  const { submitContactInquiry, user, navigateToPath, showToast } = useStore();
   const [name, setName] = useState(user?.displayName || '');
   const [email, setEmail] = useState(user?.email || '');
   const [appointmentMode, setAppointmentMode] = useState<(typeof APPOINTMENT_MODES)[number]['id']>('studio');
@@ -986,19 +994,19 @@ export function ContactPage() {
               {!user && (
                 <div className="p-3.5 bg-[#F8FAFC] border border-[#1B365D] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <p className="text-xs text-[#27272A]">
-                    Sign in or create a buyer account with email &amp; password to submit studio requests.
+                    Sign in or create a free customer account to submit a fitting or studio request.
                   </p>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => openAuthModal('signup')}
+                      onClick={() => navigateToPath('/signup', { returnTo: '/contact' })}
                       className="px-3 py-1.5 bg-[#111113] text-white text-[11px] font-medium hover:bg-[#1B365D] cursor-pointer"
                     >
                       Create Account
                     </button>
                     <button
                       type="button"
-                      onClick={() => openAuthModal('signin')}
+                      onClick={() => navigateToPath('/login', { returnTo: '/contact' })}
                       className="px-3 py-1.5 border border-[#111113] text-[#111113] text-[11px] font-medium hover:bg-[#111113] hover:text-white cursor-pointer"
                     >
                       Sign In
@@ -1142,6 +1150,92 @@ export function ContactPage() {
           })}
         </div>
       </section>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * PAGE 4: FAQ — Public Frequently Asked Questions & Store Policies (/faq)
+ * ========================================================================== */
+
+export function FaqPage() {
+  const { navigateToPath, setIsSizingPolicyOpen } = useStore();
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
+
+  return (
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
+      <div className="space-y-3 border-b border-[#E4E4E0] pb-8">
+        <p className="text-xs text-[#71717A] tracking-[0.2em] uppercase">
+          Client Care &amp; Policies
+        </p>
+        <h1 className="font-editorial text-4xl sm:text-5xl font-medium text-[#111113]">
+          Frequently Asked Questions
+        </h1>
+        <p className="text-sm sm:text-base text-[#52525B] max-w-2xl leading-relaxed">
+          Everything you need to know about browsing our Ready-to-Wear catalog, commissioning custom Nigerian garments, international delivery, and studio appointments in Ughelli.
+        </p>
+      </div>
+
+      <div className="divide-y divide-[#E4E4E0] border-y border-[#E4E4E0] bg-white">
+        {STUDIO_FAQS.map((faq, idx) => {
+          const isOpen = openIdx === idx;
+          return (
+            <div key={faq.q}>
+              <button
+                type="button"
+                onClick={() => setOpenIdx(isOpen ? null : idx)}
+                aria-expanded={isOpen}
+                className="w-full px-6 py-5 text-left flex items-center justify-between gap-4 hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+              >
+                <span className="text-sm sm:text-base font-medium text-[#111113]">{faq.q}</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#71717A] shrink-0 transition-transform ${
+                    isOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {isOpen && (
+                <div className="px-6 pb-5 text-sm text-[#52525B] leading-relaxed">{faq.a}</div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="bg-white border border-[#E4E4E0] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="space-y-1">
+          <h2 className="font-editorial text-2xl font-medium text-[#111113]">
+            Need Direct Studio Assistance?
+          </h2>
+          <p className="text-xs sm:text-sm text-[#52525B]">
+            Reach our Isoko Road, Ughelli desk via WhatsApp at{' '}
+            <span className="font-mono text-[#111113]">07032802844</span> or email{' '}
+            <a
+              href="mailto:josephwingie@gmail.com"
+              className="font-mono text-[#1B365D] underline underline-offset-4"
+            >
+              josephwingie@gmail.com
+            </a>{' '}
+            (Mon–Sat, 9:00 AM – 7:00 PM WAT).
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsSizingPolicyOpen(true)}
+            className="px-4 py-2.5 border border-[#111113] text-[#111113] text-xs font-medium hover:bg-[#111113] hover:text-white transition-colors cursor-pointer"
+          >
+            Sizing &amp; Policy Guide
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToPath('/contact')}
+            className="px-5 py-2.5 bg-[#111113] text-white text-xs font-medium hover:bg-[#1B365D] transition-colors cursor-pointer"
+          >
+            Contact Studio
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

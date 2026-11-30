@@ -30,6 +30,8 @@ export function ProductDetailModal() {
     wishlistIds,
     toggleWishlist,
     measurementProfiles,
+    user,
+    requireCustomerAuth,
   } = useStore();
 
   const [activeImage, setActiveImage] = useState<string>('');
@@ -94,6 +96,11 @@ export function ProductDetailModal() {
       setSelectedProduct(null);
     } else {
       if (!attachedBespokeSpec) {
+        if (!user) {
+          setSelectedProduct(null);
+          requireCustomerAuth('/bespoke');
+          return;
+        }
         setMeasurementDrawerOpen(true);
         return;
       }
@@ -366,7 +373,14 @@ export function ProductDetailModal() {
                     </p>
                     <button
                       type="button"
-                      onClick={() => setMeasurementDrawerOpen(true)}
+                      onClick={() => {
+                        if (!user) {
+                          setSelectedProduct(null);
+                          requireCustomerAuth('/bespoke');
+                          return;
+                        }
+                        setMeasurementDrawerOpen(true);
+                      }}
                       className="text-xs font-medium text-[#1B365D] hover:underline cursor-pointer"
                     >
                       {attachedBespokeSpec ? 'Edit Measurements' : 'Open Measurement Drawer'}

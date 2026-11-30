@@ -13,17 +13,21 @@ import { BrandHousePage } from './components/BrandHousePage';
 import {
   ContactPage,
   CustomTailoringPage,
+  FaqPage,
   OurStoryPage,
 } from './components/SecondaryPages';
 import { AccountAndTrackerView } from './components/AccountAndTrackerView';
+import { CheckoutPage } from './components/CheckoutPage';
+import { CustomerAuthPage } from './components/CustomerAuthPage';
+import { AdminLoginPage } from './components/AdminLoginPage';
 import { WorkshopAdminPortal } from './components/WorkshopAdminPortal';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
 import { PredictiveSearchModal } from './components/PredictiveSearchModal';
 import { SizingPolicyModal } from './components/SizingPolicyModal';
 import { BuyerAuthModal } from './components/BuyerAuthModal';
-import { WhitelistGate } from './components/WhitelistGate';
 import { Footer } from './components/Footer';
+import { ADMIN_PROTECTED_PAGES, CUSTOMER_PROTECTED_PAGES } from './lib/routes';
 import { ActivePageView } from './types/josy';
 
 const PAGE_LABELS: Record<Exclude<ActivePageView, 'home'>, string> = {
@@ -31,14 +35,20 @@ const PAGE_LABELS: Record<Exclude<ActivePageView, 'home'>, string> = {
   'custom-tailoring': 'Custom Tailoring Studio',
   story: 'Our Story & Textile Archive',
   contact: 'Contact & Fitting Scheduler',
-  account: 'My Account & Order Tracker',
+  faq: 'Frequently Asked Questions',
+  checkout: 'Secure Checkout',
+  account: 'My Account & Saved Measurements',
+  orders: 'My Orders & Production Tracker',
+  login: 'Customer Sign In',
+  signup: 'Create Account',
+  'admin-login': 'Studio Administrator Sign In',
   workshop: 'Admin & Tailor Workshop Portal',
 };
 
 function StorefrontShell() {
   const {
     activePage,
-    setActivePage,
+    navigateToPath,
     setActiveCategoryFilter,
     setActiveHomeTab,
     toastMessage,
@@ -47,16 +57,14 @@ function StorefrontShell() {
     isSearchOpen,
     isSizingPolicyOpen,
     isAuthModalOpen,
-    settings,
-    isAdmin,
-    isWhitelistedUser,
+    authReady,
+    user,
   } = useStore();
 
   const closeCurrentPage = () => {
     setActiveCategoryFilter('ALL');
     setActiveHomeTab('All');
-    setActivePage('home');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateToPath('/');
   };
 
   // Allow pressing Escape to close an open subpage when no modal/drawer is open
@@ -65,6 +73,7 @@ function StorefrontShell() {
       if (
         e.key === 'Escape' &&
         activePage !== 'home' &&
+        activePage !== 'admin-login' &&
         !selectedProduct &&
         !isCartOpen &&
         !isSearchOpen &&
@@ -85,10 +94,27 @@ function StorefrontShell() {
     isAuthModalOpen,
   ]);
 
-  const isGateActive = settings.whitelistGateEnabled !== false && !isAdmin && !isWhitelistedUser;
-  if (isGateActive) {
-    return <WhitelistGate />;
+  // Isolated Admin Login route (/admin/login) — completely separate from customer storefront
+  if (activePage === 'admin-login') {
+    return (
+      <>
+        <AdminLoginPage />
+        {toastMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 right-6 z-[70] bg-[#111113] text-white px-5 py-3 text-xs font-medium shadow-xl border border-[#27272A] max-w-sm"
+          >
+            {toastMessage}
+          </div>
+        )}
+      </>
+    );
   }
+
+  const isWaitingProtectedAuth =
+    (!authReady || !user) &&
+    (CUSTOMER_PROTECTED_PAGES.has(activePage) || ADMIN_PROTECTED_PAGES.has(activePage));
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#111113]">
@@ -116,13 +142,31 @@ function StorefrontShell() {
           </div>
         )}
 
-        {activePage === 'home' && <HomeView />}
-        {activePage === 'brand-house' && <BrandHousePage />}
-        {activePage === 'custom-tailoring' && <CustomTailoringPage />}
-        {activePage === 'story' && <OurStoryPage />}
-        {activePage === 'contact' && <ContactPage />}
-        {activePage === 'account' && <AccountAndTrackerView />}
-        {activePage === 'workshop' && <WorkshopAdminPortal />}
+        {isWaitingProtectedAuth ? (
+          <div className="max-w-lg mx-auto px-4 py-24 text-center space-y-3">
+            <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#71717A]">
+              Checking Account Session
+            </p>
+            <p className="font-editorial text-2xl text-[#111113]">
+              Preparing your Josy Textile experience...
+            </p>
+          </div>
+        ) : (
+          <>
+            {activePage === 'home' && <HomeView />}
+            {activePage === 'brand-house' && <BrandHousePage />}
+            {activePage === 'custom-tailoring' && <CustomTailoringPage />}
+            {activePage === 'story' && <OurStoryPage />}
+            {activePage === 'contact' && <ContactPage />}
+            {activePage === 'faq' && <FaqPage />}
+            {activePage === 'checkout' && <CheckoutPage />}
+            {activePage === 'account' && <AccountAndTrackerView initialTab="profiles" />}
+            {activePage === 'orders' && <AccountAndTrackerView initialTab="orders" />}
+            {activePage === 'login' && <CustomerAuthPage initialMode="signin" />}
+            {activePage === 'signup' && <CustomerAuthPage initialMode="signup" />}
+            {activePage === 'workshop' && <WorkshopAdminPortal />}
+          </>
+        )}
       </main>
 
       <Footer />

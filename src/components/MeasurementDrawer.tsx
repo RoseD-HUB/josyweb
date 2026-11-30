@@ -127,7 +127,8 @@ export function MeasurementDrawer({
   defaultSaveProfile = false,
   onConfirm,
 }: MeasurementDrawerProps) {
-  const { measurementProfiles, saveMeasurementProfile, user, showToast } = useStore();
+  const { measurementProfiles, saveMeasurementProfile, user, showToast, requireCustomerAuth } =
+    useStore();
 
   const [unit, setUnit] = useState<MeasurementUnit>(initialProfile?.unit || 'in');
   const [measurementsIn, setMeasurementsIn] = useState<BodyMeasurements>(
@@ -193,6 +194,11 @@ export function MeasurementDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      onClose();
+      requireCustomerAuth('/bespoke');
+      return;
+    }
     setValidationErrors([]);
     setIsSaving(true);
     try {

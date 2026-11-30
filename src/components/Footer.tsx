@@ -5,12 +5,9 @@ import { JosyLogo } from './JosyLogo';
 
 export function Footer() {
   const {
-    setActivePage,
-    setActiveCategoryFilter,
-    setActiveHomeTab,
+    navigateToPath,
     setIsSizingPolicyOpen,
     subscribeNewsletter,
-    user,
     isAdmin,
   } = useStore();
 
@@ -26,11 +23,6 @@ export function Footer() {
     }
   };
 
-  const go = (page: Parameters<typeof setActivePage>[0]) => {
-    setActivePage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   return (
     <footer className="bg-[#111113] text-[#D4D4D8] border-t border-[#27272A]">
       {/* Drop Alert Newsletter Band */}
@@ -41,14 +33,14 @@ export function Footer() {
               Drop Alert Newsletter
             </p>
             <h2 className="font-editorial text-3xl sm:text-4xl font-medium text-white">
-              First Access to Limited Textile Drops & Private Restocks
+              First Access to Limited Textile Drops &amp; Private Restocks
             </h2>
           </div>
           <div className="lg:col-span-6">
             {subscribed ? (
               <div className="p-4 border border-[#3F3F46] bg-[#18181B] flex items-center gap-3 text-sm text-white">
                 <Check className="w-4 h-4 text-[#B48436] shrink-0" />
-                <span>You are on the Josy Textile private drop & restock dispatch list.</span>
+                <span>You are on the Josy Textile private drop &amp; restock dispatch list.</span>
               </div>
             ) : (
               <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-3">
@@ -79,7 +71,7 @@ export function Footer() {
         <div className="space-y-3">
           <button
             type="button"
-            onClick={() => go('brand-house')}
+            onClick={() => navigateToPath('/brand-house')}
             title="Open The House of Josy Textile Brand Page"
             aria-label="Open The House of Josy Textile Brand Page"
             className="text-left cursor-pointer hover:opacity-90 transition-opacity"
@@ -97,10 +89,7 @@ export function Footer() {
             <li>
               <button
                 type="button"
-                onClick={() => {
-                  setActiveCategoryFilter('ALL');
-                  go('home');
-                }}
+                onClick={() => navigateToPath('/shop')}
                 className="hover:text-white transition-colors cursor-pointer"
               >
                 Shop Ready-to-Wear (01–09)
@@ -109,43 +98,61 @@ export function Footer() {
             <li>
               <button
                 type="button"
-                onClick={() => go('custom-tailoring')}
+                onClick={() => navigateToPath('/bespoke')}
                 className="hover:text-white transition-colors cursor-pointer"
               >
-                Custom Tailoring & Measurements
+                Custom Tailoring &amp; Measurements
               </button>
             </li>
             <li>
               <button
                 type="button"
-                onClick={() => go('story')}
+                onClick={() => navigateToPath('/about')}
                 className="hover:text-white transition-colors cursor-pointer"
               >
-                Our Story & Craftsmanship
+                About Josy Textile
               </button>
             </li>
             <li>
               <button
                 type="button"
-                onClick={() => go('contact')}
+                onClick={() => navigateToPath('/contact')}
                 className="hover:text-white transition-colors cursor-pointer"
               >
-                Contact & Fittings
+                Contact &amp; Fittings
               </button>
             </li>
           </ul>
         </div>
 
         <div className="space-y-3">
-          <p className="text-white font-semibold uppercase tracking-wider">Client & Operations</p>
+          <p className="text-white font-semibold uppercase tracking-wider">Client Care</p>
           <ul className="space-y-2.5 text-[#A1A1AA]">
             <li>
               <button
                 type="button"
-                onClick={() => go('account')}
+                onClick={() => navigateToPath('/orders')}
                 className="hover:text-white transition-colors cursor-pointer"
               >
-                Track My Order & Profiles
+                Track My Orders
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => navigateToPath('/profile')}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Saved Measurement Profiles
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => navigateToPath('/faq')}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Frequently Asked Questions
               </button>
             </li>
             <li>
@@ -154,17 +161,17 @@ export function Footer() {
                 onClick={() => setIsSizingPolicyOpen(true)}
                 className="hover:text-white transition-colors cursor-pointer"
               >
-                Sizing & Luxury Policy
+                Sizing &amp; Luxury Policy
               </button>
             </li>
-            {(isAdmin || !user) && (
+            {isAdmin && (
               <li>
                 <button
                   type="button"
-                  onClick={() => go('workshop')}
+                  onClick={() => navigateToPath('/admin')}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
-                  {isAdmin ? 'Admin & Tailor Workshop Portal' : 'Studio Admin Portal'}
+                  Admin &amp; Tailor Workshop Portal
                 </button>
               </li>
             )}

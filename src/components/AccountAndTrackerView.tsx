@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Check,
   Download,
   Heart,
   LogIn,
@@ -25,12 +24,15 @@ import { MeasurementDrawer } from './MeasurementDrawer';
 
 type AccountTab = 'orders' | 'profiles' | 'wishlist';
 
-export function AccountAndTrackerView() {
+interface AccountAndTrackerViewProps {
+  initialTab?: 'orders' | 'profiles';
+}
+
+export function AccountAndTrackerView({ initialTab = 'orders' }: AccountAndTrackerViewProps) {
   const {
     user,
     isAdmin,
-    openAuthModal,
-    signInWithGoogle,
+    navigateToPath,
     signOutUser,
     orders,
     measurementProfiles,
@@ -42,14 +44,17 @@ export function AccountAndTrackerView() {
     toggleWishlist,
     settleBespokeBalance,
     toggleOrderWhatsapp,
-    setActivePage,
     showToast,
   } = useStore();
 
-  const [activeTab, setActiveTab] = useState<AccountTab>('orders');
+  const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
   const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState<MeasurementProfile | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const wishlistProducts = products.filter((p) => wishlistIds.includes(p.id));
 
@@ -66,8 +71,8 @@ export function AccountAndTrackerView() {
             {user
               ? isAdmin
                 ? `Signed in as ${user.email} · Verified Studio Administrator access.`
-                : `Signed in as ${user.email} · Buyer Account (place orders, submit requests & track production).`
-              : 'Create a buyer account with your email and password to place orders, submit studio requests, and track your commissions.'}
+                : `Signed in as ${user.email} · View order history, saved measurements, and live production status.`
+              : 'Sign in or create an account to view your orders, saved measurements, and wishlist.'}
           </p>
         </div>
 
@@ -75,7 +80,7 @@ export function AccountAndTrackerView() {
           {isAdmin && (
             <button
               type="button"
-              onClick={() => setActivePage('workshop')}
+              onClick={() => navigateToPath('/admin')}
               className="px-4 py-2.5 border border-[#1B365D] text-[#1B365D] text-xs font-medium flex items-center gap-2 hover:bg-[#1B365D] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
             >
               <Wrench className="w-3.5 h-3.5" />
@@ -96,26 +101,19 @@ export function AccountAndTrackerView() {
             <>
               <button
                 type="button"
-                onClick={() => openAuthModal('signup')}
+                onClick={() => navigateToPath('/signup')}
                 className="px-5 py-2.5 bg-[#111113] text-white text-xs font-medium flex items-center gap-2 hover:bg-[#1B365D] transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Create Buyer Account</span>
+                <span>Create Account</span>
               </button>
               <button
                 type="button"
-                onClick={() => openAuthModal('signin')}
+                onClick={() => navigateToPath('/login')}
                 className="px-4 py-2.5 border border-[#111113] text-[#111113] text-xs font-medium flex items-center gap-2 hover:bg-[#111113] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>Buyer Sign In</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void signInWithGoogle()}
-                className="px-4 py-2.5 border border-[#D4D4D8] text-[#52525B] text-xs font-medium hover:border-[#111113] hover:text-[#111113] transition-colors whitespace-nowrap cursor-pointer"
-              >
-                Google / Admin
+                <span>Sign In</span>
               </button>
             </>
           )}

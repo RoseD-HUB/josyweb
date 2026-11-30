@@ -21,7 +21,13 @@ export type ActivePageView =
   | 'custom-tailoring'
   | 'story'
   | 'contact'
+  | 'faq'
+  | 'checkout'
   | 'account'
+  | 'orders'
+  | 'login'
+  | 'signup'
+  | 'admin-login'
   | 'workshop';
 
 export interface Category {
@@ -183,18 +189,6 @@ export interface StoreSettings {
   bespokeCapacityOpen: boolean;
   splitDepositEnabled: boolean;
   bespokeLeadWindow: string;
-  whitelistGateEnabled?: boolean;
 }
 
-export interface WhitelistEntry {
-  email: string;
-  displayName: string;
-  active: boolean;
-  passwordHash: string;
-  passwordSalt: string;
-  note: string;
-  addedByUid: string;
-  createdAt: string;
-  updatedAt: string;
-}
 
