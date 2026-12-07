@@ -557,11 +557,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             .filter(
               (p) =>
                 p.categoryCode !== '03' &&
-                (p.categoryCode !== '05' || initialById.has(p.id))
+                (p.categoryCode !== '05' || initialById.has(p.id)) &&
+                (p.categoryCode !== '06' || initialById.has(p.id)) &&
+                (p.categoryCode !== '07' || initialById.has(p.id)) &&
+                (p.categoryCode !== '08' || initialById.has(p.id))
             )
             .map((p) => {
               const seed = initialById.get(p.id);
-              if (seed && seed.categoryCode === '05') {
+              if (
+                seed &&
+                (seed.categoryCode === '05' ||
+                  seed.categoryCode === '06' ||
+                  seed.categoryCode === '07' ||
+                  seed.categoryCode === '08')
+              ) {
                 return { ...seed, stockBySize: p.stockBySize };
               }
               return p;
