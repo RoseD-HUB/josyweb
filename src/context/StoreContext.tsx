@@ -552,7 +552,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               filterGroups: Array.isArray(data.filterGroups) ? data.filterGroups : ['All'],
             };
           });
-          const activeCloudProducts = cloudProducts.filter((p) => p.categoryCode !== '03');
+          const initialById = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p]));
+          const activeCloudProducts = cloudProducts
+            .filter(
+              (p) =>
+                p.categoryCode !== '03' &&
+                (p.categoryCode !== '05' || initialById.has(p.id))
+            )
+            .map((p) => {
+              const seed = initialById.get(p.id);
+              if (seed && seed.categoryCode === '05') {
+                return { ...seed, stockBySize: p.stockBySize };
+              }
+              return p;
+            });
           const cloudIds = new Set(activeCloudProducts.map((p) => p.id));
           const mergedProducts: Product[] = [
             ...INITIAL_PRODUCTS.filter((p) => !cloudIds.has(p.id)),

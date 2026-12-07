@@ -244,13 +244,10 @@ export function ProductDetailModal() {
 
               {/* Mode Notice for RTW_ONLY / BESPOKE_ONLY */}
               {selectedProduct.fulfillmentMode === 'BESPOKE_ONLY' && (
-                <div className="p-3.5 bg-[#F4F6F9] border border-[#D6DFEC] text-xs text-[#1B365D] flex items-center justify-between gap-3">
+                <div className="p-3.5 bg-[#F4F6F9] border border-[#D6DFEC] text-xs text-[#1B365D]">
                   <span>
                     Made-to-Measure Exclusively · Hand-tailored in Ughelli ({settings.bespokeLeadWindow})
                   </span>
-                  {settings.splitDepositEnabled && (
-                    <span className="font-mono whitespace-nowrap shrink-0">60% Deposit Eligible</span>
-                  )}
                 </div>
               )}
 
