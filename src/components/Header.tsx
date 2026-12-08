@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Calendar,
   ChevronDown,
+  Heart,
   Search,
   ShoppingBag,
   User as UserIcon,
@@ -26,6 +28,9 @@ export function Header() {
     setActiveHomeTab,
     cart,
     setIsCartOpen,
+    wishlistIds,
+    setIsWishlistOpen,
+    openFittingModal,
     setIsSearchOpen,
     user,
     isAdmin,
@@ -113,8 +118,8 @@ export function Header() {
           />
         </button>
 
-        {/* Compact Utilities + Always-Visible Sign In / Account + Bag Action */}
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        {/* Compact Utilities + Fitting Booking + Saved Looks + Sign In + Bag Action */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {/* Predictive Search Trigger */}
           <button
             type="button"
@@ -123,6 +128,34 @@ export function Header() {
             className="w-9 h-9 flex items-center justify-center text-[#27272A] hover:text-[#111113] transition-colors cursor-pointer"
           >
             <Search className="w-[18px] h-[18px]" />
+          </button>
+
+          {/* Fitting & Virtual Measurement Booking Trigger */}
+          <button
+            type="button"
+            onClick={() => openFittingModal()}
+            aria-label="Book a Fitting or Virtual Measurement"
+            className="hidden md:flex h-9 px-3 items-center gap-1.5 text-xs font-medium border border-[#B48436]/55 bg-[#FFFDF8] text-[#111113] hover:border-[#111113] hover:bg-[#111113] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Calendar className="w-3.5 h-3.5 text-[#B48436]" />
+            <span>Book Fitting</span>
+          </button>
+
+          {/* Saved Looks / Event Shortlist Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsWishlistOpen(true)}
+            aria-label={`Saved Looks (${wishlistIds.length})`}
+            title="Saved Looks Shortlist"
+            className="flex h-9 px-2.5 items-center gap-1.5 text-xs font-medium border border-[#E4E4E0] text-[#27272A] hover:border-[#111113] hover:text-[#111113] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Heart
+              className={`w-[15px] h-[15px] ${
+                wishlistIds.length > 0 ? 'fill-[#1B365D] text-[#1B365D]' : ''
+              }`}
+            />
+            <span className="hidden lg:inline">Saved</span>
+            <span className="font-mono tabular-nums">({wishlistIds.length})</span>
           </button>
 
           {/* Always-Visible Sign In / Account Link */}
@@ -140,7 +173,7 @@ export function Header() {
             }`}
           >
             <UserIcon className="w-[16px] h-[16px]" />
-            <span>
+            <span className="hidden sm:inline">
               {user ? user.displayName?.split(' ')[0] || 'Account' : 'Sign In'}
             </span>
           </button>
@@ -149,7 +182,7 @@ export function Header() {
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="h-9 px-3.5 sm:px-4 bg-[#111113] text-white text-xs font-medium tracking-wide flex items-center gap-2 hover:bg-[#1B365D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-9 px-3 sm:px-4 bg-[#111113] text-white text-xs font-medium tracking-wide flex items-center gap-1.5 sm:gap-2 hover:bg-[#1B365D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ShoppingBag className="w-3.5 h-3.5" />
             <span>Bag</span>

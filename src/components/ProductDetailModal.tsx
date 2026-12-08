@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Heart, Ruler, ShieldCheck, X } from 'lucide-react';
+import { Calendar, Check, Copy, Heart, MessageCircle, Ruler, ShieldCheck, X } from 'lucide-react';
 import { inToCm, isProductSoldOut, SIZES } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { BespokeSpec, SizeCode } from '../types/josy';
 import { MeasurementDrawer } from './MeasurementDrawer';
+import {
+  buildProductInquiryMessage,
+  buildWhatsAppUrl,
+  copyTextToClipboard,
+} from '../lib/concierge';
 
 const SIZE_CHART_IN: Array<{
   size: SizeCode;
@@ -31,6 +36,8 @@ export function ProductDetailModal() {
     measurementProfiles,
     user,
     requireCustomerAuth,
+    openFittingModal,
+    showToast,
   } = useStore();
 
   const [activeImage, setActiveImage] = useState<string>('');
@@ -42,6 +49,7 @@ export function ProductDetailModal() {
   const [sizeGuideUnit, setSizeGuideUnit] = useState<'in' | 'cm'>('in');
   const [measurementDrawerOpen, setMeasurementDrawerOpen] = useState(false);
   const [attachedBespokeSpec, setAttachedBespokeSpec] = useState<BespokeSpec | null>(null);
+  const [copiedInquiry, setCopiedInquiry] = useState(false);
 
   useEffect(() => {
     if (!selectedProduct) return;
@@ -141,12 +149,22 @@ export function ProductDetailModal() {
 
           {/* Left Column: Editorial Gallery */}
           <div className="lg:col-span-6 bg-[#F2F2F0] flex flex-col">
-            <div className="aspect-[3/4] w-full overflow-hidden bg-[#EAEAE6]">
+            <div
+              className={`aspect-[3/4] w-full overflow-hidden ${
+                (activeImage || selectedProduct.image).startsWith('/assets/aistudio/')
+                  ? 'bg-white p-4'
+                  : 'bg-[#EAEAE6]'
+              }`}
+            >
               <img
                 src={activeImage || selectedProduct.image}
                 alt={selectedProduct.name}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                className={`w-full h-full ${
+                  (activeImage || selectedProduct.image).startsWith('/assets/aistudio/')
+                    ? 'object-contain'
+                    : 'object-cover object-top'
+                }`}
               />
             </div>
             <div className="p-4 flex items-center justify-between gap-4 border-t border-[#E4E4E0] bg-white">
@@ -460,7 +478,8 @@ export function ProductDetailModal() {
                 <button
                   type="button"
                   onClick={() => void toggleWishlist(selectedProduct.id)}
-                  aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                  aria-label={isWishlisted ? 'Remove from saved looks' : 'Save to shortlist'}
+                  title={isWishlisted ? 'Saved to Shortlist' : 'Save Look for My Event'}
                   className={`w-12 h-12 border flex items-center justify-center transition-colors cursor-pointer ${
                     isWishlisted
                       ? 'border-[#1B365D] bg-[#F4F6F9] text-[#1B365D]'
@@ -470,6 +489,68 @@ export function ProductDetailModal() {
                   <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
                 </button>
               </div>
+
+              {/* One-Tap WhatsApp Quote & Fitting Booking */}
+              <div className="flex items-center gap-2">
+                <a
+                  href={buildWhatsAppUrl(
+                    buildProductInquiryMessage({
+                      product: selectedProduct,
+                      mode: selectedMode,
+                      size: selectedMode === 'RTW' ? selectedSize : undefined,
+                      swatchName: activeSwatch?.name,
+                      cutOption: activeCut,
+                    })
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 py-3 px-4 bg-[#14532D] text-white text-xs font-semibold tracking-wider uppercase hover:bg-[#166534] transition-colors inline-flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span className="font-mono tabular-nums">07032802844</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const msg = buildProductInquiryMessage({
+                      product: selectedProduct,
+                      mode: selectedMode,
+                      size: selectedMode === 'RTW' ? selectedSize : undefined,
+                      swatchName: activeSwatch?.name,
+                      cutOption: activeCut,
+                    });
+                    const ok = await copyTextToClipboard(msg);
+                    if (ok) {
+                      setCopiedInquiry(true);
+                      showToast('WhatsApp inquiry message copied');
+                      window.setTimeout(() => setCopiedInquiry(false), 2200);
+                    }
+                  }}
+                  aria-label="Copy WhatsApp inquiry message"
+                  title="Copy inquiry message"
+                  className="w-11 h-11 border border-[#D4D4D8] bg-white text-[#111113] hover:border-[#111113] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                >
+                  {copiedInquiry ? (
+                    <Check className="w-4 h-4 text-[#14532D]" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const prod = selectedProduct;
+                  setSelectedProduct(null);
+                  openFittingModal([prod]);
+                }}
+                className="w-full py-2.5 px-4 border border-[#D4D4D8] bg-[#FAFAFA] text-[#111113] text-xs font-medium hover:border-[#1B365D] hover:text-[#1B365D] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5 text-[#B48436]" />
+                <span>Book In-Studio (Ughelli) or Virtual Video Fitting for This Outfit</span>
+              </button>
+
               <div className="flex items-center justify-between text-[11px] text-[#71717A]">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" />

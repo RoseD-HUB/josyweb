@@ -191,4 +191,24 @@ export interface StoreSettings {
   bespokeLeadWindow: string;
 }
 
+export type FittingSessionMode = 'IN_STUDIO' | 'VIRTUAL_VIDEO';
+
+export interface FittingAppointment {
+  id: string;
+  bookingCode: string;
+  mode: FittingSessionMode;
+  date: string;
+  timeSlot: string;
+  occasion: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone: string;
+  cityOrLocation: string;
+  notes: string;
+  linkedOutfits: Array<{ id: string; name: string; sku: string; image: string }>;
+  createdAt: string;
+  syncedToCloud: boolean;
+}
+
+
 

@@ -27,6 +27,8 @@ import { PredictiveSearchModal } from './components/PredictiveSearchModal';
 import { SizingPolicyModal } from './components/SizingPolicyModal';
 import { BuyerAuthModal } from './components/BuyerAuthModal';
 import { CategoryDrawerModal } from './components/CategoryDrawerModal';
+import { WishlistDrawer } from './components/WishlistDrawer';
+import { FittingBookingModal } from './components/FittingBookingModal';
 import { Footer } from './components/Footer';
 import { ADMIN_PROTECTED_PAGES, CUSTOMER_PROTECTED_PAGES } from './lib/routes';
 import { ActivePageView } from './types/josy';
@@ -56,6 +58,8 @@ function StorefrontShell() {
     toastMessage,
     selectedProduct,
     isCartOpen,
+    isWishlistOpen,
+    isFittingModalOpen,
     isSearchOpen,
     isSizingPolicyOpen,
     isAuthModalOpen,
@@ -79,6 +83,8 @@ function StorefrontShell() {
         !selectedProduct &&
         !activeCategoryDrawer &&
         !isCartOpen &&
+        !isWishlistOpen &&
+        !isFittingModalOpen &&
         !isSearchOpen &&
         !isSizingPolicyOpen &&
         !isAuthModalOpen
@@ -93,6 +99,8 @@ function StorefrontShell() {
     selectedProduct,
     activeCategoryDrawer,
     isCartOpen,
+    isWishlistOpen,
+    isFittingModalOpen,
     isSearchOpen,
     isSizingPolicyOpen,
     isAuthModalOpen,
@@ -179,6 +187,8 @@ function StorefrontShell() {
       <CategoryDrawerModal />
       <ProductDetailModal />
       <CartCheckoutDrawer />
+      <WishlistDrawer />
+      <FittingBookingModal />
       <PredictiveSearchModal />
       <SizingPolicyModal />
       <BuyerAuthModal />

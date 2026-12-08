@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, Heart } from 'lucide-react';
+import { ArrowRight, Calendar, Heart, MessageCircle } from 'lucide-react';
 import {
   CATEGORIES,
   HERO_IMAGE,
@@ -9,6 +9,7 @@ import {
 } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { CategoryCode, HomeFilterTab, Product } from '../types/josy';
+import { buildProductInquiryMessage, buildWhatsAppUrl } from '../lib/concierge';
 
 const FILTER_TABS: HomeFilterTab[] = [
   'All',
@@ -69,14 +70,14 @@ function ProductCard({ product }: { product: Product }) {
                 alt={product.name}
                 referrerPolicy="no-referrer"
                 loading="lazy"
-                className="w-full h-full object-cover transition-opacity duration-300 group-hover:opacity-0"
+                className="w-full h-full object-cover object-top transition-opacity duration-300 group-hover:opacity-0"
               />
               <img
                 src={product.secondaryImage}
                 alt={`${product.name} alternate view`}
                 referrerPolicy="no-referrer"
                 loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover opacity-0 transition-all duration-500 group-hover:opacity-100 group-hover:scale-103"
+                className="absolute inset-0 w-full h-full object-cover object-top opacity-0 transition-all duration-500 group-hover:opacity-100 group-hover:scale-103"
               />
             </>
           )}
@@ -135,10 +136,17 @@ function ProductCard({ product }: { product: Product }) {
           </button>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-[#F4F4F5]">
-          <span className="text-[11px] font-medium text-[#52525B] tracking-wide">
-            {modeSummary}
-          </span>
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F4F4F5]">
+          <a
+            href={buildWhatsAppUrl(buildProductInquiryMessage({ product }))}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Chat on WhatsApp 07032802844"
+            className="text-[11px] font-medium text-[#14532D] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span className="font-mono tabular-nums">07032802844</span>
+          </a>
           {/* Textile Swatch Dots Preview */}
           <div className="flex items-center gap-1.5" aria-label="Available textile prints">
             {product.swatches.slice(0, 3).map((sw) => (
@@ -168,6 +176,7 @@ export function HomeView() {
     setActiveHomeTab,
     setSelectedProduct,
     setActivePage,
+    openFittingModal,
     settings,
   } = useStore();
 
@@ -249,6 +258,14 @@ export function HomeView() {
                 className="px-7 py-3.5 border border-white/75 text-white text-xs font-semibold tracking-wider uppercase hover:bg-white hover:text-[#111113] transition-colors whitespace-nowrap cursor-pointer"
               >
                 Order Custom Fit
+              </button>
+              <button
+                type="button"
+                onClick={() => openFittingModal()}
+                className="px-6 py-3.5 border border-[#B48436] bg-[#111113]/65 text-white text-xs font-semibold tracking-wider uppercase hover:bg-[#B48436] hover:text-[#111113] transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Book Studio / Video Fitting</span>
               </button>
             </div>
           </div>
@@ -472,16 +489,26 @@ export function HomeView() {
                 How Custom Fit Works
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setActivePage('custom-tailoring');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="px-6 py-3.5 bg-white text-[#111113] text-xs font-semibold tracking-wider uppercase hover:bg-[#E4E4E7] transition-colors whitespace-nowrap self-start lg:self-auto cursor-pointer"
-            >
-              Launch Measurement Engine
-            </button>
+            <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
+              <button
+                type="button"
+                onClick={() => openFittingModal()}
+                className="px-6 py-3.5 border border-[#B48436] text-white text-xs font-semibold tracking-wider uppercase hover:bg-[#B48436] hover:text-[#111113] transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Book a Fitting</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePage('custom-tailoring');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-6 py-3.5 bg-white text-[#111113] text-xs font-semibold tracking-wider uppercase hover:bg-[#E4E4E7] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Launch Measurement Engine
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

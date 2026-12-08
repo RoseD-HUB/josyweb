@@ -1,5 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  Check,
+  Copy,
+  MessageCircle,
   Minus,
   Plus,
   Scissors,
@@ -9,6 +12,11 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import {
+  buildCartInquiryMessage,
+  buildWhatsAppUrl,
+  copyTextToClipboard,
+} from '../lib/concierge';
 
 export function CartCheckoutDrawer() {
   const {
@@ -21,7 +29,10 @@ export function CartCheckoutDrawer() {
     user,
     navigateToPath,
     requireCustomerAuth,
+    showToast,
   } = useStore();
+
+  const [copiedBag, setCopiedBag] = useState(false);
 
   const rtwItems = useMemo(() => cart.filter((i) => i.selectedMode === 'RTW'), [cart]);
   const bespokeItems = useMemo(() => cart.filter((i) => i.selectedMode === 'BESPOKE'), [cart]);
@@ -264,13 +275,48 @@ export function CartCheckoutDrawer() {
                 Final order details and studio quotation are confirmed directly by our Isoko Road atelier upon reservation.
               </p>
 
-              <button
-                type="button"
-                onClick={handleProceedToCheckout}
-                className="w-full py-3.5 bg-[#111113] text-white text-xs font-medium tracking-wider uppercase hover:bg-[#1B365D] transition-colors cursor-pointer"
-              >
-                {user ? 'Proceed to Checkout' : 'Sign In & Proceed to Checkout'}
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={handleProceedToCheckout}
+                  className="w-full py-3.5 bg-[#111113] text-white text-xs font-medium tracking-wider uppercase hover:bg-[#1B365D] transition-colors cursor-pointer"
+                >
+                  {user ? 'Proceed to Studio Reservation' : 'Sign In & Reserve Order'}
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <a
+                    href={buildWhatsAppUrl(buildCartInquiryMessage(cart))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Chat on WhatsApp 07032802844"
+                    className="flex-1 py-3 px-4 bg-[#14532D] text-white text-xs font-semibold tracking-wider uppercase hover:bg-[#166534] transition-colors inline-flex items-center justify-center gap-2"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span className="font-mono tabular-nums">07032802844</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyTextToClipboard(buildCartInquiryMessage(cart));
+                      if (ok) {
+                        setCopiedBag(true);
+                        showToast('Bag summary copied — ready to paste into WhatsApp');
+                        window.setTimeout(() => setCopiedBag(false), 2200);
+                      }
+                    }}
+                    aria-label="Copy bag summary"
+                    title="Copy bag summary"
+                    className="w-11 h-11 border border-[#D4D4D8] bg-white text-[#111113] hover:border-[#111113] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  >
+                    {copiedBag ? (
+                      <Check className="w-4 h-4 text-[#14532D]" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
           </>
         )}

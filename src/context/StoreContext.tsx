@@ -37,6 +37,8 @@ import {
   CartItem,
   CategoryCode,
   CurrencyCode,
+  FittingAppointment,
+  FittingSessionMode,
   HomeFilterTab,
   MeasurementProfile,
   Order,
@@ -72,6 +74,8 @@ import {
 } from '../lib/routes';
 
 const CART_STORAGE_KEY = 'josy_textile_cart_v1';
+const WISHLIST_STORAGE_KEY = 'josy_textile_wishlist_v1';
+const FITTINGS_STORAGE_KEY = 'josy_textile_fittings_v1';
 const CURRENCY_STORAGE_KEY = 'josy_textile_currency_v1';
 const REDIRECT_STORAGE_KEY = 'josy_textile_post_login_redirect_v1';
 const CATEGORY_CODES: CategoryCode[] = ['01', '02', '04', '05', '06', '07', '08', '09'];
@@ -126,6 +130,19 @@ export interface PlaceOrderInput {
   paymentPlan: PaymentPlan;
 }
 
+export interface BookFittingInput {
+  mode: FittingSessionMode;
+  date: string;
+  timeSlot: string;
+  occasion: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone: string;
+  cityOrLocation: string;
+  notes: string;
+  linkedOutfits: Array<{ id: string; name: string; sku: string; image: string }>;
+}
+
 export type WorkshopTabId = 'dashboard' | 'queue' | 'catalog';
 
 export interface NavigateOptions {
@@ -153,6 +170,12 @@ interface StoreContextValue {
   setSelectedProduct: (product: Product | null) => void;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
+  isWishlistOpen: boolean;
+  setIsWishlistOpen: (open: boolean) => void;
+  isFittingModalOpen: boolean;
+  fittingPrefillProducts: Product[];
+  openFittingModal: (prefillProducts?: Product[]) => void;
+  closeFittingModal: () => void;
   isSearchOpen: boolean;
   setIsSearchOpen: (open: boolean) => void;
   isSizingPolicyOpen: boolean;
@@ -190,6 +213,7 @@ interface StoreContextValue {
   settings: StoreSettings;
   cart: CartItem[];
   wishlistIds: string[];
+  fittingAppointments: FittingAppointment[];
   measurementProfiles: MeasurementProfile[];
   orders: Order[];
   isSyncingCloud: boolean;
@@ -200,8 +224,10 @@ interface StoreContextValue {
   removeFromCart: (itemId: string) => void;
   clearCart: () => void;
 
-  // Wishlist & Profiles
+  // Wishlist, Fittings & Profiles
   toggleWishlist: (productId: string) => Promise<void>;
+  clearWishlist: () => void;
+  bookFittingAppointment: (input: BookFittingInput) => Promise<FittingAppointment>;
   saveMeasurementProfile: (
     profile: Omit<MeasurementProfile, 'id' | 'updatedAt'>,
     existingId?: string
@@ -254,6 +280,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
+  const [isFittingModalOpen, setIsFittingModalOpen] = useState(false);
+  const [fittingPrefillProducts, setFittingPrefillProducts] = useState<Product[]>([]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSizingPolicyOpen, setIsSizingPolicyOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -291,7 +320,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     return [];
   });
-  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(WISHLIST_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.map(String).slice(0, 50);
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [fittingAppointments, setFittingAppointments] = useState<FittingAppointment[]>(() => {
+    try {
+      const raw = localStorage.getItem(FITTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as FittingAppointment[];
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
   const [measurementProfiles, setMeasurementProfiles] = useState<MeasurementProfile[]>(
     INITIAL_MEASUREMENT_PROFILES
   );
@@ -319,6 +371,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const openAuthModal = useCallback((mode: 'signup' | 'signin' = 'signup') => {
     setAuthModalMode(mode);
     setIsAuthModalOpen(true);
+  }, []);
+
+  const openFittingModal = useCallback((prefillProducts?: Product[]) => {
+    setFittingPrefillProducts(prefillProducts ? prefillProducts.slice(0, 12) : []);
+    setIsFittingModalOpen(true);
+  }, []);
+
+  const closeFittingModal = useCallback(() => {
+    setIsFittingModalOpen(false);
   }, []);
 
   const applyBrowserHistory = useCallback((targetPath: string, replace = false) => {
@@ -611,10 +672,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Persist Saved Looks & Fitting Appointments locally
+  useEffect(() => {
+    try {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
+    } catch {
+      // ignore storage errors
+    }
+  }, [wishlistIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FITTINGS_STORAGE_KEY, JSON.stringify(fittingAppointments));
+    } catch {
+      // ignore storage errors
+    }
+  }, [fittingAppointments]);
+
   // 3. Authenticated Real-Time Listeners (User Wishlist, Measurement Profiles, Orders)
   useEffect(() => {
     if (!authReady || !user) {
-      setWishlistIds([]);
       setMeasurementProfiles([]);
       setOrders([]);
       return;
@@ -627,8 +704,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       (snap) => {
         if (snap.exists()) {
           const d = snap.data();
-          if (Array.isArray(d.wishlistIds)) {
-            setWishlistIds(d.wishlistIds.map(String));
+          if (Array.isArray(d.wishlistIds) && d.wishlistIds.length > 0) {
+            const cloudList = d.wishlistIds.map(String);
+            setWishlistIds((prev) => Array.from(new Set([...prev, ...cloudList])).slice(0, 50));
           }
         }
       },
@@ -922,8 +1000,105 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     }
     showToast(
-      next.includes(productId) ? 'Saved piece to your Wishlist' : 'Removed piece from Wishlist'
+      next.includes(productId) ? 'Saved look to your Event Shortlist' : 'Removed look from Saved Looks'
     );
+  };
+
+  const clearWishlist = () => {
+    setWishlistIds([]);
+    showToast('Cleared Saved Looks shortlist');
+  };
+
+  // Fitting & Virtual Measurement Appointment Booking
+  const bookFittingAppointment = async (input: BookFittingInput): Promise<FittingAppointment> => {
+    const bookingCode = `JT-FIT-${Math.floor(1000 + Math.random() * 9000)}`;
+    const bookingId = sanitizeId(`fit-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`);
+    const cleanName = clampStr(input.clientName, 120);
+    const cleanEmail = clampStr(input.clientEmail || 'guest@josytextile.com', 180);
+    const cleanPhone = clampStr(input.clientPhone, 40);
+    const cleanCity = clampStr(input.cityOrLocation, 120);
+    const cleanOccasion = clampStr(input.occasion, 80);
+    const cleanNotes = clampStr(input.notes || '', 600);
+    const modeLabel =
+      input.mode === 'IN_STUDIO'
+        ? 'In-Person Studio Fitting (Isoko Road, Ughelli)'
+        : 'Virtual Video Measurement Session';
+
+    const linkedLines =
+      input.linkedOutfits.length > 0
+        ? `\nInterested Outfits:\n${input.linkedOutfits
+            .map((item, idx) => `${idx + 1}. ${item.name} (${item.sku})`)
+            .join('\n')}`
+        : '';
+
+    const subject = clampStr(
+      `Fitting Booking ${bookingCode}: ${modeLabel} — ${input.date} (${input.timeSlot})`,
+      160
+    );
+    const message = clampStr(
+      [
+        `Booking Reference: ${bookingCode}`,
+        `Session Type: ${modeLabel}`,
+        `Date & Time: ${input.date} at ${input.timeSlot} WAT`,
+        `Occasion / Line: ${cleanOccasion}`,
+        `Client: ${cleanName}`,
+        `Phone / WhatsApp: ${cleanPhone}`,
+        `Location: ${cleanCity}`,
+        linkedLines,
+        cleanNotes ? `\nNotes: ${cleanNotes}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      2000
+    );
+
+    let syncedToCloud = false;
+
+    if (user) {
+      const inqId = sanitizeId(`fit-${user.uid}-${Date.now().toString().slice(-5)}`);
+      const path = `contactInquiries/${inqId}`;
+      try {
+        await setDoc(doc(db, 'contactInquiries', inqId), {
+          uid: user.uid,
+          name: cleanName.length >= 2 ? cleanName : 'Josy Client',
+          email: cleanEmail.includes('@') ? cleanEmail : user.email || 'client@josytextile.com',
+          subject: subject.length >= 2 ? subject : `Fitting Booking ${bookingCode}`,
+          message: message.length >= 5 ? message : `Fitting request ${bookingCode}`,
+          createdAt: serverTimestamp(),
+        });
+        syncedToCloud = true;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    }
+
+    void forwardStudioInquiryToEmail({
+      name: cleanName,
+      email: cleanEmail,
+      subject,
+      message,
+    });
+
+    const record: FittingAppointment = {
+      id: bookingId,
+      bookingCode,
+      mode: input.mode,
+      date: input.date,
+      timeSlot: input.timeSlot,
+      occasion: cleanOccasion,
+      clientName: cleanName,
+      clientEmail: cleanEmail,
+      clientPhone: cleanPhone,
+      cityOrLocation: cleanCity,
+      notes: cleanNotes,
+      linkedOutfits: input.linkedOutfits.slice(0, 12),
+      createdAt: new Date().toISOString(),
+      syncedToCloud,
+    };
+
+    setFittingAppointments((prev) => [record, ...prev].slice(0, 20));
+    showToast(`Fitting session ${bookingCode} scheduled for ${input.date}`);
+    return record;
   };
 
   // Measurement Profiles (Customers can create new profiles; only Studio Admins can edit or delete)
@@ -1540,6 +1715,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setSelectedProduct,
         isCartOpen,
         setIsCartOpen,
+        isWishlistOpen,
+        setIsWishlistOpen,
+        isFittingModalOpen,
+        fittingPrefillProducts,
+        openFittingModal,
+        closeFittingModal,
         isSearchOpen,
         setIsSearchOpen,
         isSizingPolicyOpen,
@@ -1564,6 +1745,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         settings,
         cart,
         wishlistIds,
+        fittingAppointments,
         measurementProfiles,
         orders,
         isSyncingCloud,
@@ -1572,6 +1754,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removeFromCart,
         clearCart,
         toggleWishlist,
+        clearWishlist,
+        bookFittingAppointment,
         saveMeasurementProfile,
         deleteMeasurementProfile,
         placeOrder,
